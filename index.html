@@ -149,6 +149,18 @@
         overflow-wrap:break-word;
       }
       .book-content hr{ border:none; border-top:1px solid var(--page-dim); margin:1em 0; }
+      /* podział strony z edytora: w trybach kolumnowych (kartki i prawdziwa
+         kartka) wymusza początek nowej strony/kolumny; sam znacznik jest
+         niewidoczny, tekst po nim zaczyna się od góry następnej strony */
+      .book-content .muse-page-break{
+        break-before:column; -webkit-column-break-before:always; page-break-before:always;
+        height:0; margin:0; padding:0; border:none;
+      }
+      /* tryb przewijania nie ma stron — podział widać jako linię przerywaną */
+      #scrollInner .muse-page-break{
+        break-before:auto; -webkit-column-break-before:auto; page-break-before:auto;
+        height:0; border-top:2px dashed var(--page-dim); margin:1.4em 0;
+      }
       .book-content p{ margin:0 0 .9em; }
       .book-content h1,.book-content h2,.book-content h3{ text-align:left; line-height:1.25; margin:.4em 0 .7em; }
       .book-content h1{ font-size:1.55em; } .book-content h2{ font-size:1.3em; } .book-content h3{ font-size:1.12em; }
@@ -354,6 +366,20 @@
       .editor-area blockquote{ margin:0 0 .9em; padding-left:1em; border-left:3px solid var(--accent); color:inherit; opacity:.88; }
       .editor-area ul,.editor-area ol{ margin:0 0 .9em; padding-left:1.4em; }
       .editor-area hr{ border:none; border-top:2px solid #c9c9d2; margin:1em 0; }
+      /* podział strony w edytorze: przerywana linia z podpisem w miejscu,
+         od którego tekst pójdzie na nową stronę (w czytniku i eksportach) */
+      .editor-area .muse-page-break{
+        position:relative; height:30px; margin:1em 0; border-top:2px dashed #b9b9c4;
+        cursor:pointer; user-select:none;
+      }
+      .editor-area .muse-page-break::after{
+        content:"— Podział strony —";
+        position:absolute; left:50%; top:-10px; transform:translateX(-50%);
+        background:#fff; padding:0 10px; font-family:var(--ui-font);
+        font-size:12px; font-weight:700; letter-spacing:.04em; color:#6d6d78; white-space:nowrap;
+      }
+      .editor-area .muse-page-break.pb-sel{ border-top:3px solid var(--accent); }
+      .editor-area .muse-page-break.pb-sel::after{ color:var(--accent); }
       .editor-area img{ max-width:100%; height:auto; border-radius:6px; cursor:pointer; }
       .editor-area a{ color:#1a56c4; }
       .editor-area img.img-sel{ outline:3px solid var(--accent); outline-offset:2px; }
@@ -745,6 +771,7 @@
                     <button class="rbtn" type="button" id="btnLink" title="Wstaw link"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Link</button>
                   </div>
                   <div class="ribbon-row">
+                    <button class="rbtn" type="button" id="btnPageBreak" title="Wstaw podział strony — tekst od kursora zacznie się od nowej strony (działa w czytniku i w eksportach EPUB, HTML, ODT, DOCX)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="4" y1="15" x2="20" y2="15" stroke-dasharray="3 2"/></svg> Nowa strona</button>
                     <button class="rbtn" type="button" id="btnInsertHr">Linia pozioma</button>
                     <button class="rbtn" type="button" id="btnRuby" title="Furigana nad kanji"><ruby>漢字<rt style="font-size:.5em;">かんじ</rt></ruby> Furigana</button>
                   </div>
@@ -987,6 +1014,15 @@
       }
       function emitBlock(el) {
         const tag = el.tagName;
+        // podział strony z edytora przechodzi do eksportu jako czysty,
+        // pusty znacznik z klasą — konwertery EPUB/HTML/ODT/DOCX zamieniają
+        // go na prawdziwy podział strony w pliku
+        if (el.classList && el.classList.contains("muse-page-break")) {
+          const pb = document.createElement("div");
+          pb.className = "muse-page-break";
+          out.appendChild(pb);
+          return;
+        }
         if (tag === "HR" || tag === "UL" || tag === "OL" || tag === "TABLE" || tag === "PRE") { out.appendChild(el); return; }
         if (tag === "BLOCKQUOTE") {
           if (!hasBlockChild(el)) {
@@ -2161,8 +2197,12 @@
       // klasa zaznaczenia obrazka to tylko pomoc edytora — nie zapisuj jej w treści
       const sel = editor().querySelector("img.img-sel");
       if (sel) sel.classList.remove("img-sel");
+      // tak samo klasa zaznaczonego podziału strony
+      const pbSel = editor().querySelector(".muse-page-break.pb-sel");
+      if (pbSel) pbSel.classList.remove("pb-sel");
       book.chapters[A.chapter].html = editor().innerHTML.replace(/\u200B/g, "");
       if (sel) sel.classList.add("img-sel");
+      if (pbSel) pbSel.classList.add("pb-sel");
     }
     function setSaveText(t) { $$(".save-state-text").forEach((el) => { el.textContent = t; }); }
     function scheduleAdminSave(immediate) {
@@ -2197,6 +2237,102 @@
     $("#btnUndo").addEventListener("click", () => exec("undo"));
     $("#btnRedo").addEventListener("click", () => exec("redo"));
     $("#btnInsertHr").addEventListener("click", () => exec("insertHorizontalRule"));
+    /* ---- PODZIAŁ STRONY (przycisk „Nowa strona" we wstążce, grupa Wstaw) ----
+       Wstawia w miejscu kursora znacznik <div class="muse-page-break"> jako
+       osobny blok: akapit spod kursora jest dzielony na dwa, część przed
+       kursorem zostaje na bieżącej stronie, a część po kursorze ląduje za
+       znacznikiem. W edytorze znacznik widać jako przerywaną linię z podpisem
+       „Podział strony". W czytniku wymusza początek nowej strony w trybach
+       kartek i prawdziwej kartki (CSS break-before: column), a normalizeChapterHtml
+       przepuszcza go do wszystkich eksportów: EPUB i HTML dostają regułę
+       break-before: page, ODT akapit z fo:break-before="page", a DOCX —
+       podział strony Worda. Kliknięcie znacznika w edytorze zaznacza go,
+       a Delete / Backspace go usuwa. */
+    let selectedPageBreak = null;
+    function makePageBreakEl() {
+      const d = document.createElement("div");
+      d.className = "muse-page-break";
+      d.setAttribute("contenteditable", "false");
+      d.setAttribute("title", "Podział strony — kliknij, aby zaznaczyć, Delete usuwa");
+      return d;
+    }
+    function selectPageBreak(pb) {
+      if (selectedPageBreak && selectedPageBreak !== pb) selectedPageBreak.classList.remove("pb-sel");
+      selectedPageBreak = pb || null;
+      if (pb) pb.classList.add("pb-sel");
+    }
+    function insertPageBreak() {
+      editor().focus(); restoreSelection();
+      const sel = window.getSelection();
+      const pb = makePageBreakEl();
+      if (!sel.rangeCount || !editor().contains(sel.anchorNode)) {
+        // brak kursora w tekście — podział ląduje na końcu rozdziału
+        const p = document.createElement("p"); p.innerHTML = "<br>";
+        editor().appendChild(pb); editor().appendChild(p);
+        const r = document.createRange(); r.setStart(p, 0); r.collapse(true);
+        sel.removeAllRanges(); sel.addRange(r);
+        rememberSelection(); scheduleAdminSave();
+        toast("Wstawiono podział strony na końcu rozdziału.");
+        return;
+      }
+      const range = sel.getRangeAt(0);
+      if (!range.collapsed) range.deleteContents();
+      // blok (akapit / nagłówek), w którym stoi kursor
+      let block = range.startContainer;
+      if (block.nodeType === 3) block = block.parentNode;
+      while (block && block !== editor() && !/^(P|H1|H2|H3|H4|H5|H6|DIV)$/.test(block.tagName)) block = block.parentNode;
+      if (!block || block === editor()) {
+        // kursor poza zwykłym blokiem (np. w liście) — znacznik w miejscu kursora
+        range.insertNode(pb);
+        const p = document.createElement("p"); p.innerHTML = "<br>";
+        if (pb.parentNode) pb.parentNode.insertBefore(p, pb.nextSibling);
+        const r = document.createRange(); r.setStart(p, 0); r.collapse(true);
+        sel.removeAllRanges(); sel.addRange(r);
+      } else {
+        // podziel blok w miejscu kursora: treść po kursorze przechodzi
+        // do kopii bloku wstawionej za znacznikiem podziału
+        const afterRange = document.createRange();
+        afterRange.setStart(range.startContainer, range.startOffset);
+        afterRange.setEnd(block, block.childNodes.length);
+        const frag = afterRange.extractContents();
+        const after = document.createElement(block.tagName === "DIV" ? "p" : block.tagName.toLowerCase());
+        const st = block.getAttribute("style"); if (st) after.setAttribute("style", st);
+        const cls = block.getAttribute("class"); if (cls) after.setAttribute("class", cls);
+        after.appendChild(frag);
+        if (!after.textContent.trim() && !after.querySelector("img")) after.innerHTML = "<br>";
+        block.parentNode.insertBefore(after, block.nextSibling);
+        block.parentNode.insertBefore(pb, after);
+        // kursor na samym początku bloku: pusta część przed podziałem znika,
+        // żeby na poprzedniej stronie nie zostawał pusty akapit/nagłówek
+        if (!block.textContent.trim() && !block.querySelector("img")) block.remove();
+        const r = document.createRange(); r.setStart(after, 0); r.collapse(true);
+        sel.removeAllRanges(); sel.addRange(r);
+      }
+      rememberSelection(); scheduleAdminSave();
+      toast("Wstawiono podział strony — dalszy tekst zacznie się od nowej strony.");
+    }
+    $("#btnPageBreak").addEventListener("click", insertPageBreak);
+    editor().addEventListener("click", (e) => {
+      const pb = e.target && e.target.closest ? e.target.closest(".muse-page-break") : null;
+      if (pb && editor().contains(pb)) {
+        selectPageBreak(pb);
+        toast("Zaznaczono podział strony — naciśnij Delete lub Backspace, aby go usunąć.");
+      } else selectPageBreak(null);
+    });
+    editor().addEventListener("keydown", (e) => {
+      if ((e.key !== "Delete" && e.key !== "Backspace") || !selectedPageBreak) return;
+      if (!editor().contains(selectedPageBreak)) { selectedPageBreak = null; return; }
+      e.preventDefault();
+      const pb = selectedPageBreak; selectPageBreak(null);
+      const next = pb.nextElementSibling;
+      pb.remove();
+      if (next) {
+        const r = document.createRange(); r.setStart(next, 0); r.collapse(true);
+        const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      }
+      rememberSelection(); scheduleAdminSave();
+      toast("Usunięto podział strony.");
+    });
     /* Powiększ / pomniejsz tekst (A+ / A−): krok o 2 px względem rozmiaru spod
        kursora, nakładany tym samym mechanizmem co lista rozmiarów. */
     function stepFontSize(delta) {
@@ -3202,7 +3338,7 @@
       saveChapterFromEditor();
       const body = book.chapters.map((ch) => "<h1>" + esc(ch.title) + "</h1>\n" + stripLeadingTitleHeading(normalizeChapterHtml(ch.html), ch.title)).join("\n");
       const coverHtml = book.cover ? '<p><img src="' + book.cover + '" alt="Okładka" /></p>\n' : "";
-      const doc = '<!doctype html>\n<html lang="' + esc(book.lang || "pl") + '">\n<head><meta charset="utf-8" /><title>' + esc(book.title) + '</title><style>body{font-family:Georgia,serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#1d1d20}p{margin:0 0 .9em}img{max-width:100%}rt{font-size:.5em}</style></head>\n<body><h1>' + esc(book.title) + "</h1><p><i>" + esc(book.author || "") + "</i></p>\n" + coverHtml + body + "\n</body></html>";
+      const doc = '<!doctype html>\n<html lang="' + esc(book.lang || "pl") + '">\n<head><meta charset="utf-8" /><title>' + esc(book.title) + '</title><style>body{font-family:Georgia,serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#1d1d20}p{margin:0 0 .9em}img{max-width:100%}rt{font-size:.5em}.muse-page-break{break-before:page;page-break-before:always;height:0;margin:0;border:none}</style></head>\n<body><h1>' + esc(book.title) + "</h1><p><i>" + esc(book.author || "") + "</i></p>\n" + coverHtml + body + "\n</body></html>";
       download(safeName(book.title) + ".html", new Blob([doc], { type: "text/html;charset=utf-8" }));
       toast("Pobrano plik HTML.");
     });
@@ -3219,6 +3355,7 @@
           "body{font-family:Georgia,'Times New Roman',serif;line-height:1.6;margin:5%;text-align:justify}" +
           "h1{font-size:1.6em;line-height:1.25;text-align:left}h2{font-size:1.3em;line-height:1.3;text-align:left}h3{font-size:1.12em}" +
           "p{margin:0 0 .9em}blockquote{margin:0 0 .9em;padding-left:1em;border-left:3px solid #6c4cf1}img{max-width:100%}hr{border:none;border-top:1px solid #999;margin:1em 0}rt{font-size:.5em}" +
+          ".muse-page-break{break-before:page;page-break-before:always;height:0;margin:0;border:none}" +
           ".cover-page{text-align:center;margin:0;padding:0}.cover-page img{max-width:100%;max-height:100%}");
         const manifestItems = ['<item id="style" href="style.css" media-type="text/css"/>', '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>', '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'];
         // okładka książki trafia do pliku EPUB (standard EPUB 3:
@@ -3466,6 +3603,11 @@
           if (node.nodeType === 3) { if (node.nodeValue.trim()) out += "<text:p>" + esc(node.nodeValue) + "</text:p>"; return; }
           if (node.nodeType !== 1) return;
           const t = node.tagName;
+          if (node.classList && node.classList.contains("muse-page-break")) {
+            // podział strony z edytora: pusty akapit ze stylem break-before: page
+            out += para(document.createElement("p"), { brk: true });
+            return;
+          }
           if (t === "H1") out += para(node, { heading: 2, size: "130%", bold: true });
           else if (t === "H2" || t === "H3") out += para(node, { heading: 3, size: "112%", bold: true });
           else if (t === "UL" || t === "OL") {
@@ -3612,6 +3754,11 @@
         if (node.nodeType === 3) { if (node.nodeValue.trim()) out += "<w:p>" + docxRun(node.nodeValue, null) + "</w:p>"; return; }
         if (node.nodeType !== 1) return;
         const t = node.tagName;
+        if (node.classList && node.classList.contains("muse-page-break")) {
+          // podział strony z edytora: akapit z podziałem strony Worda
+          out += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+          return;
+        }
         if (t === "H1") out += docxPara(node, "Heading2", null, false, ctx);
         else if (t === "H2" || t === "H3") out += docxPara(node, "Heading3", null, false, ctx);
         else if (t === "UL" || t === "OL") {
