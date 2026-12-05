@@ -1076,11 +1076,18 @@
          jednolity tekst podstawowy z formatu eksportu, jak w edytorze.
          Świadome formatowanie zostaje bez zmian: pogrubienie, kursywa,
          podkreślenie, przekreślenie, kolory tekstu i wyróżnienia,
-         wyrównanie, interlinia oraz nagłówki jako nagłówki. Zapisana
-         treść rozdziału w książce nie jest ruszana — czyszczenie działa
-         tylko na kopii przygotowywanej do eksportu. */
+         wyrównanie, interlinia oraz nagłówki jako nagłówki. Wyjątek:
+         rozmiar furigany (styl inline na znaczniku <rt>) to świadome
+         formatowanie z edytora, nie importowany szum — zostaje bez zmian,
+         więc w EPUB i HTML furigana pokazuje się dokładnie w rozmiarze
+         ustawionym w edytorze, a nie w domyślnym rozmiarze pliku.
+         Zapisana treść rozdziału w książce nie jest ruszana — czyszczenie
+         działa tylko na kopii przygotowywanej do eksportu. */
       out.querySelectorAll("[style]").forEach((el) => {
         const raw = el.getAttribute("style") || "";
+        // rozmiar furigany siedzi w stylu inline znacznika <rt> — zapamiętaj
+        // go przed czyszczeniem i przywróć po nim (patrz komentarz wyżej)
+        const rtSize = el.tagName === "RT" ? el.style.fontSize : "";
         el.style.removeProperty("font-family");
         el.style.removeProperty("font-size");
         // skrót „font:" też niesie rodzinę i rozmiar — zdejmij go tylko,
@@ -1096,6 +1103,7 @@
           el.style.removeProperty("font");
           Object.keys(keep).forEach((prop) => el.style.setProperty(prop, keep[prop]));
         }
+        if (rtSize) el.style.fontSize = rtSize;
         if (!el.style.cssText.trim()) el.removeAttribute("style");
       });
       out.querySelectorAll("font").forEach((el) => { el.removeAttribute("face"); el.removeAttribute("size"); });
