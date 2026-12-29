@@ -69,6 +69,18 @@
       .lib-wrap{ max-width:1060px; margin:0 auto; padding:26px 18px 70px; }
       .lib-head{ display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:8px; }
       .brand-kicker{ font-size:12px; font-weight:800; letter-spacing:.28em; color:var(--accent2); text-transform:uppercase; margin:0 0 8px; }
+      /* logo Czytelni (otwarta świecąca książka, ta sama grafika co
+         ikonka na ekranie głównym) po lewej stronie napisu Czytelnia,
+         w tej samej linii — nie zajmuje dodatkowego miejsca w pionie */
+      .brand-home{ display:flex; align-items:center; gap:12px; min-height:48px;
+        background:none; border:none; padding:0; margin:0; color:inherit;
+        text-align:left; font:inherit; }
+      button.brand-home{ cursor:pointer; }
+      .brand-logo{ width:46px; height:46px; border-radius:11px; flex:none; display:block; }
+      .brand-text{ min-width:0; }
+      .auth-card .brand-home{ justify-content:center; text-align:left; margin:0 auto; }
+      .auth-card .brand-kicker{ margin-bottom:2px; }
+      .auth-card .brand-home h1{ margin:0 0 4px; }
       .lib-head h1{ font-size:30px; margin:0 0 6px; letter-spacing:-.01em; }
       .lib-head p{ margin:0; color:var(--dim); font-size:15px; }
       .lib-actions{ display:flex; gap:8px; flex-wrap:wrap; }
@@ -566,8 +578,13 @@
     <!-- ======================= LOGOWANIE GOOGLE ======================= -->
     <div id="authGate" class="hidden" role="dialog" aria-label="Logowanie">
       <div class="auth-card">
-        <p class="brand-kicker">Biblioteka</p>
-        <h1>Czytelnia</h1>
+        <div class="brand-home">
+          <img class="brand-logo" src="icon.png" alt="Logo Czytelni" width="46" height="46" />
+          <div class="brand-text">
+            <p class="brand-kicker">Biblioteka</p>
+            <h1>Czytelnia</h1>
+          </div>
+        </div>
         <p class="auth-note" id="authMsg">Zaloguj się kontem Google, aby zobaczyć bibliotekę. Dostęp przyznaje administrator strony.</p>
         <p class="auth-note">Administrator widzi aktywność czytania: które książki czytasz, ile przeczytałeś i jak często wchodzisz.</p>
         <button class="btn primary" id="btnGoogleLogin" type="button">Zaloguj przez Google</button>
@@ -592,10 +609,13 @@
     <section id="view-library" class="view active">
       <div class="lib-wrap">
         <div class="lib-head">
-          <div>
-            <p class="brand-kicker">Biblioteka</p>
-            <h1>Czytelnia</h1>
-          </div>
+          <button class="brand-home" id="btnBrandHome" type="button" aria-label="Czytelnia — strona główna">
+            <img class="brand-logo" src="icon.png" alt="Logo Czytelni" width="46" height="46" />
+            <span class="brand-text">
+              <span class="brand-kicker" style="display:block">Biblioteka</span>
+              <span role="heading" aria-level="1" style="display:block;font-size:30px;font-weight:700;letter-spacing:-.01em;margin:0 0 6px">Czytelnia</span>
+            </span>
+          </button>
           <div class="lib-actions">
             <label class="btn hidden" id="btnImportLabel" for="fileImport" role="button">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -1160,6 +1180,14 @@
  "Czytelnia": {
   "ja": "読書室",
   "en": "Reading Room"
+ },
+ "Logo Czytelni": {
+  "ja": "読書室のロゴ",
+  "en": "Reading Room logo"
+ },
+ "Czytelnia — strona główna": {
+  "ja": "読書室 — ホーム",
+  "en": "Reading Room — home"
  },
  "Importuj EPUB / TXT": {
   "ja": "EPUB / TXTをインポート",
@@ -3481,6 +3509,11 @@
       renderLibrary(); showView("library");
     }
     $("#btnReaderBack").addEventListener("click", closeReader);
+    /* logo i napis Czytelnia w nagłówku: powrót na górę strony głównej */
+    $("#btnBrandHome").addEventListener("click", () => {
+      if ($("#view-reader").classList.contains("active")) { closeReader(); return; }
+      renderLibrary(); showView("library");
+    });
     $("#btnReaderFav").addEventListener("click", () => { if (R.book) toggleFavorite(R.book.id); });
 
     /* ---- tryby ---- */
