@@ -803,8 +803,33 @@
             </div>
           </div>
           <div class="adm-card">
-            <h2>Twoje książki</h2>
-            <div class="chapter-list" id="adminBookList"></div>
+            <div class="lib-section-head">
+              <h2>Twoje książki <span id="admBookCount" class="lib-book-count"></span></h2>
+              <button class="btn" id="btnAdmResetFilters" type="button">Wyczyść filtry</button>
+            </div>
+            <input id="admSearch" class="lib-input" type="text" placeholder="Szukaj książki..." autocomplete="off" />
+            <div class="lib-filters">
+              <select id="admCategory" class="lib-select" aria-label="Kategoria">
+                <option value="">Wszystkie kategorie</option>
+              </select>
+              <select id="admAuthor" class="lib-select" aria-label="Autor">
+                <option value="">Wszyscy autorzy</option>
+              </select>
+              <select id="admLang" class="lib-select" aria-label="Język">
+                <option value="">Wszystkie języki</option>
+              </select>
+              <select id="admSort" class="lib-select" aria-label="Sortowanie">
+                <option value="title-asc">Tytuł A-Z</option>
+                <option value="title-desc">Tytuł Z-A</option>
+                <option value="author-asc">Autor A-Z</option>
+                <option value="author-desc">Autor Z-A</option>
+              </select>
+            </div>
+            <div class="chapter-list" id="adminBookList" style="margin-top:14px;"></div>
+            <div id="admNoResults" class="empty-box hidden" style="margin-top:14px;">
+              <b>Brak wyników</b>
+              Żadna książka nie pasuje do wybranych filtrów.
+            </div>
             <div id="adminEmpty" class="empty-box hidden">
               <b>Brak książek</b>
               Utwórz pierwszą książkę przyciskiem „Nowa książka”.
@@ -2955,29 +2980,19 @@
       }
       return tf("· {shown} z {total} książek", { shown, total });
     }
-    function renderLibrary() {
-      renderRecent();
-      const grid = $("#bookGrid"); grid.innerHTML = "";
-      if (!libraryAccessGranted) {
-        $("#libBookCount").textContent = "";
-        // bez zalogowania i zatwierdzenia nie widać tytułów ani okładek,
-        // także książek zapisanych wcześniej na tym urządzeniu
-        populateLibFilter($("#libCategory"), [], t("Wszystkie kategorie"));
-        populateLibFilter($("#libAuthor"), [], t("Wszyscy autorzy"));
-        populateLibFilter($("#libLang"), [], t("Wszystkie języki"));
-        $("#libEmpty").classList.add("hidden");
-        $("#libNoResults").classList.add("hidden");
-        $("#libSyncError").classList.add("hidden");
-        grid.classList.add("hidden");
-        return;
-      }
+    /* wspólna logika szukaj + filtry kaskadowe + sortowanie dla zestawu
+       kontrolek (Biblioteka i panel administratora mają osobne zestawy,
+       więc ich filtry działają niezależnie). Wypełnia listy kategorii,
+       autorów i języków opcjami ograniczającymi się nawzajem i zwraca
+       przefiltrowane, posortowane książki. */
+    function filterBooksCascade(els) {
       const byPl = (a, b) => a.localeCompare(b, "pl", { sensitivity: "base" });
-      const q = $("#libSearch").value.trim().toLowerCase();
+      const q = els.search.value.trim().toLowerCase();
       // bieżące wybory; kaskada może je cofnąć, jeśli po zmianie innego
       // filtra albo wyszukiwarki nie ma już przy nich żadnej książki
-      let curCat = $("#libCategory").value;
-      let curAuth = $("#libAuthor").value;
-      let curLang = normLang($("#libLang").value);
+      let curCat = els.category.value;
+      let curAuth = els.author.value;
+      let curLang = normLang(els.lang.value);
       const matchSearch = (book) => !q ||
         ((book.title || "") + " " + (book.author || "") + " " + (book.category || "").trim() + " " + (book.desc || "")).toLowerCase().includes(q);
       const matchCat = (book, sel) => !sel || (book.category || "").trim().toLowerCase() === sel.trim().toLowerCase();
@@ -3000,14 +3015,14 @@
         if (curLang && !langCodes.includes(curLang)) { curLang = ""; changed = true; }
         if (!changed) break;
       }
-      populateLibFilter($("#libCategory"), cats, t("Wszystkie kategorie"), curCat);
-      populateLibFilter($("#libAuthor"), auths, t("Wszyscy autorzy"), curAuth);
+      populateLibFilter(els.category, cats, t("Wszystkie kategorie"), curCat);
+      populateLibFilter(els.author, auths, t("Wszyscy autorzy"), curAuth);
       const langs = langCodes.map((c) => ({ value: c, label: langName(c) })).sort((a, b) => byPl(a.label, b.label));
-      populateLibFilter($("#libLang"), langs, t("Wszystkie języki"), curLang);
+      populateLibFilter(els.lang, langs, t("Wszystkie języki"), curLang);
       const selCat = curCat.trim().toLowerCase();
       const selAuth = curAuth.trim().toLowerCase();
       const selLang = curLang;
-      const sortVal = $("#libSort").value || "title-asc";
+      const sortVal = els.sort.value || "title-asc";
       const filtered = books.filter((book) => {
         const title = book.title || "", author = book.author || "";
         const cat = (book.category || "").trim(), desc = book.desc || "";
@@ -3024,6 +3039,28 @@
         if (sortVal === "author-asc") return byPl(aA, aB) || byPl(tA, tB);
         if (sortVal === "author-desc") return byPl(aB, aA) || byPl(tA, tB);
         return byPl(tA, tB);
+      });
+      return filtered;
+    }
+    function renderLibrary() {
+      renderRecent();
+      const grid = $("#bookGrid"); grid.innerHTML = "";
+      if (!libraryAccessGranted) {
+        $("#libBookCount").textContent = "";
+        // bez zalogowania i zatwierdzenia nie widać tytułów ani okładek,
+        // także książek zapisanych wcześniej na tym urządzeniu
+        populateLibFilter($("#libCategory"), [], t("Wszystkie kategorie"));
+        populateLibFilter($("#libAuthor"), [], t("Wszyscy autorzy"));
+        populateLibFilter($("#libLang"), [], t("Wszystkie języki"));
+        $("#libEmpty").classList.add("hidden");
+        $("#libNoResults").classList.add("hidden");
+        $("#libSyncError").classList.add("hidden");
+        grid.classList.add("hidden");
+        return;
+      }
+      const filtered = filterBooksCascade({
+        search: $("#libSearch"), category: $("#libCategory"),
+        author: $("#libAuthor"), lang: $("#libLang"), sort: $("#libSort"),
       });
       $("#libBookCount").textContent = libBookCountText(filtered.length, books.length);
       $("#libEmpty").classList.toggle("hidden", books.length > 0 || !!syncErrorMsg || libraryLoading);
@@ -3068,6 +3105,16 @@
       $("#libSearch").value = ""; $("#libCategory").value = "";
       $("#libAuthor").value = ""; $("#libLang").value = ""; $("#libSort").value = "title-asc";
       renderLibrary();
+    });
+    $("#admSearch").addEventListener("input", renderAdminList);
+    $("#admCategory").addEventListener("change", renderAdminList);
+    $("#admAuthor").addEventListener("change", renderAdminList);
+    $("#admLang").addEventListener("change", renderAdminList);
+    $("#admSort").addEventListener("change", renderAdminList);
+    $("#btnAdmResetFilters").addEventListener("click", () => {
+      $("#admSearch").value = ""; $("#admCategory").value = "";
+      $("#admAuthor").value = ""; $("#admLang").value = ""; $("#admSort").value = "title-asc";
+      renderAdminList();
     });
     $("#btnResetLibrary").addEventListener("click", () => {
       const ok = confirm(t("Reset biblioteki\n\nUwaga: reset kasuje książki zapisane na tym urządzeniu, postęp czytania i ustawienia, po czym pobiera książki od nowa z GitHub. Książki dodane ręcznie (zaimportowane z pliku albo utworzone w panelu) znikną bezpowrotnie.\n\nCzy na pewno wykonać reset?"));
@@ -3880,8 +3927,26 @@
 
     function renderAdminList() {
       const list = $("#adminBookList"); list.innerHTML = "";
+      if (!libraryAccessGranted) {
+        // bez dostępu panel nie pokazuje tytułów ani autorów, jak Biblioteka
+        $("#admBookCount").textContent = "";
+        populateLibFilter($("#admCategory"), [], t("Wszystkie kategorie"));
+        populateLibFilter($("#admAuthor"), [], t("Wszyscy autorzy"));
+        populateLibFilter($("#admLang"), [], t("Wszystkie języki"));
+        $("#admNoResults").classList.add("hidden");
+        $("#adminEmpty").classList.add("hidden");
+        return;
+      }
       $("#adminEmpty").classList.toggle("hidden", books.length > 0);
-      books.forEach((book) => {
+      // szukaj i filtry jak w Bibliotece, ale osobne kontrolki panelu,
+      // więc ustawienia panelu nie zmieniają strony głównej i odwrotnie
+      const filtered = filterBooksCascade({
+        search: $("#admSearch"), category: $("#admCategory"),
+        author: $("#admAuthor"), lang: $("#admLang"), sort: $("#admSort"),
+      });
+      $("#admBookCount").textContent = libBookCountText(filtered.length, books.length);
+      $("#admNoResults").classList.toggle("hidden", !(books.length > 0 && filtered.length === 0));
+      filtered.forEach((book) => {
         const row = document.createElement("button");
         row.type = "button"; row.className = "adm-book-row";
         // miniaturka okładki jak w edytorze danych książki; bez okładki —
@@ -6719,6 +6784,8 @@
       // poprzedni wybór pól formularza po odświeżeniu i ukryć książki
       $("#libSearch").value = ""; $("#libCategory").value = "";
       $("#libAuthor").value = ""; $("#libLang").value = ""; $("#libSort").value = "title-asc";
+      $("#admSearch").value = ""; $("#admCategory").value = "";
+      $("#admAuthor").value = ""; $("#admLang").value = ""; $("#admSort").value = "title-asc";
       setSyncStatus(t("Ładuję bibliotekę…"), false, 0);
       try {
         const stored = await loadStoredBooks();
