@@ -96,6 +96,7 @@
       .lib-panel .empty-box{ margin-top:16px; }
       .lib-section-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
       .lib-section-head h2{ font-size:24px; margin:0; letter-spacing:-.01em; }
+      .lib-book-count{ font-size:14px; font-weight:600; color:var(--dim); white-space:nowrap; letter-spacing:0; }
       .btn.blue{ background:#2563eb; border-color:#2563eb; color:#fff; }
       .btn.blue:hover{ background:#1d4ed8; border-color:#1d4ed8; }
       .lib-input,.lib-select{
@@ -557,7 +558,7 @@
         </div>
         <div class="lib-panel">
           <div class="lib-section-head">
-            <h2>Biblioteka</h2>
+            <h2>Biblioteka <span id="libBookCount" class="lib-book-count"></span></h2>
             <button class="btn" id="btnResetFilters" type="button">Wyczyść filtry</button>
           </div>
           <div id="libSyncStatus" class="sync-status" role="status" aria-live="polite">
@@ -1026,6 +1027,22 @@
  "Biblioteka": {
   "ja": "ライブラリ",
   "en": "Library"
+ },
+ "· {n} książka": {
+  "ja": "· {n}冊",
+  "en": "· {n} book"
+ },
+ "· {n} książki": {
+  "ja": "· {n}冊",
+  "en": "· {n} books"
+ },
+ "· {n} książek": {
+  "ja": "· {n}冊",
+  "en": "· {n} books"
+ },
+ "· {shown} z {total} książek": {
+  "ja": "· {total}冊中{shown}冊",
+  "en": "· {shown} of {total} books"
  },
  "Czytelnia": {
   "ja": "読書室",
@@ -2654,9 +2671,22 @@
       const vals = values.map((v) => (v && typeof v === "object") ? v.value : v);
       select.value = vals.includes(cur) ? cur : "";
     }
+    // mała informacja o liczbie książek obok napisu „Biblioteka”:
+    // bez filtrów całość („· 272 książki”), z filtrami/wyszukiwarką
+    // część z całości („· 12 z 272 książek”); polska odmiana liczebnika
+    function libBookCountText(shown, total) {
+      if (shown === total) {
+        const form = total === 1 ? "książka"
+          : (total % 10 >= 2 && total % 10 <= 4 && !(total % 100 >= 12 && total % 100 <= 14)) ? "książki"
+          : "książek";
+        return tf("· {n} " + form, { n: total });
+      }
+      return tf("· {shown} z {total} książek", { shown, total });
+    }
     function renderLibrary() {
       const grid = $("#bookGrid"); grid.innerHTML = "";
       if (!libraryAccessGranted) {
+        $("#libBookCount").textContent = "";
         // bez zalogowania i zatwierdzenia nie widać tytułów ani okładek,
         // także książek zapisanych wcześniej na tym urządzeniu
         populateLibFilter($("#libCategory"), [], t("Wszystkie kategorie"));
@@ -2722,6 +2752,7 @@
         if (sortVal === "author-desc") return byPl(aB, aA) || byPl(tA, tB);
         return byPl(tA, tB);
       });
+      $("#libBookCount").textContent = libBookCountText(filtered.length, books.length);
       $("#libEmpty").classList.toggle("hidden", books.length > 0 || !!syncErrorMsg || libraryLoading);
       $("#libSyncError").classList.toggle("hidden", !(syncErrorMsg && books.length === 0 && !libraryLoading));
       if (syncErrorMsg) $("#libSyncErrorMsg").textContent = syncErrorMsg;
