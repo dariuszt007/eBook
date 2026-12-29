@@ -159,6 +159,30 @@
         display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
       }
       .recent-card .book-prog{ margin-top:auto; }
+      /* zakładki panelu nad Biblioteką: Ostatnio czytane / Ulubione */
+      .lib-tabs{ display:flex; gap:10px; margin-bottom:12px; }
+      .lib-tab{
+        flex:1 1 0; min-height:48px; padding:10px 14px; border-radius:12px;
+        border:1px solid var(--border); background:var(--panel2); color:var(--dim);
+        font-size:16px; font-weight:700;
+      }
+      .lib-tab:hover{ background:var(--panel3); color:var(--text); }
+      .lib-tab.active{ background:var(--accent); border-color:var(--accent); color:#fff; }
+      @media (min-width:860px){ .lib-tab{ flex:0 1 240px; } }
+      .recent-empty{ padding:18px 6px 14px; color:var(--dim); font-size:15px; line-height:1.5; }
+      /* serduszko ulubionych: róg karty w Bibliotece i czytnik */
+      .book-card-wrap{ position:relative; display:flex; }
+      .book-card-wrap .book-card{ flex:1; }
+      .fav-btn{
+        position:absolute; top:20px; right:20px; z-index:2;
+        width:44px; height:44px; border-radius:50%;
+        border:1px solid rgba(255,255,255,.35); background:rgba(10,14,26,.72);
+        color:#fff; font-size:22px; line-height:1;
+        display:flex; align-items:center; justify-content:center;
+      }
+      .fav-btn.fav-on{ color:#ff4d6d; border-color:rgba(255,77,109,.7); }
+      #btnReaderFav{ font-size:20px; flex:none; }
+      #btnReaderFav.fav-on{ color:#ff4d6d; border-color:rgba(255,77,109,.7); }
       @media (max-width:640px){
         .book-grid{ grid-template-columns:1fr; }
         .lib-panel{ padding:14px; }
@@ -587,10 +611,12 @@
           </div>
         </div>
         <div id="recentPanel" class="lib-panel recent-panel hidden">
-          <div class="lib-section-head">
-            <h2>Ostatnio czytane</h2>
+          <div class="lib-tabs" role="tablist">
+            <button class="lib-tab" id="tabRecent" type="button" role="tab" aria-selected="true">Ostatnio czytane</button>
+            <button class="lib-tab" id="tabFavorites" type="button" role="tab" aria-selected="false">Ulubione</button>
           </div>
           <div id="recentRow" class="recent-row"></div>
+          <div id="recentEmpty" class="recent-empty hidden"></div>
         </div>
         <div class="lib-panel">
           <div class="lib-section-head">
@@ -647,6 +673,7 @@
           <div class="bt" id="readerBookTitle">—</div>
           <div class="bc" id="readerChapterTitle">—</div>
         </div>
+        <button class="icon-btn" id="btnReaderFav" type="button" aria-label="Dodaj do ulubionych">♡</button>
         <button class="icon-btn" id="btnToc" type="button" aria-label="Spis treści">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
         </button>
@@ -1093,6 +1120,26 @@
  "Ostatnio czytane": {
   "ja": "最近読んだ本",
   "en": "Recently read"
+ },
+ "Ulubione": {
+  "ja": "お気に入り",
+  "en": "Favorites"
+ },
+ "Nie masz jeszcze ulubionych książek. Stuknij serduszko przy książce w Bibliotece, aby dodać ją do ulubionych.": {
+  "ja": "お気に入りの本はまだありません。ライブラリで本のハートをタップすると追加できます。",
+  "en": "You have no favorite books yet. Tap the heart on a book in the Library to add it to favorites."
+ },
+ "Brak ostatnio czytanych książek. Zacznij czytać książkę z Biblioteki, a pojawi się tutaj.": {
+  "ja": "最近読んだ本はまだありません。ライブラリの本を読み始めると、ここに表示されます。",
+  "en": "No recently read books yet. Start reading a book from the Library and it will appear here."
+ },
+ "Dodaj do ulubionych": {
+  "ja": "お気に入りに追加",
+  "en": "Add to favorites"
+ },
+ "Usuń z ulubionych": {
+  "ja": "お気に入りから削除",
+  "en": "Remove from favorites"
  },
  "· {n} książka": {
   "ja": "· {n}冊",
@@ -2498,6 +2545,8 @@
     const LS_BOOKS = "epubpro_books_v1";
     const LS_SETTINGS = "epubpro_settings_v1";
     const LS_POS = "epubpro_positions_v1";
+    const LS_FAV = "epubpro_favorites_v1";
+    const LS_TAB = "epubpro_library_tab_v1";
 
     /* ===== przechowywanie książek: IndexedDB =====
        Treść książek z okładkami przekracza limit localStorage
@@ -2756,34 +2805,85 @@
       const chFrac = Math.min(1, Math.max(0, pos.frac || 0));
       return Math.round(((pos.chapter + chFrac) / total) * 100);
     }
-    /* Panel „Ostatnio czytane” nad sekcją Biblioteka: książki zaczęte
-       (zapisany postęp w LS_POS, synchronizowany przez konto),
-       od ostatnio czytanej, maks. 10, jeden rząd przesuwany w bok.
-       Każda osoba widzi tylko swój postęp. Panel nie
-       reaguje na filtry ani wyszukiwarkę; bez dostępu albo bez
-       zaczętych książek jest ukryty i pusty (tytuły nie wyciekają). */
+    /* Panel z zakładkami nad sekcją Biblioteka: „Ostatnio czytane”
+       (książki zaczęte, postęp w LS_POS) i „Ulubione” (serduszka,
+       LS_FAV); oba synchronizowane przez konto, każda osoba widzi
+       tylko swoje. Jeden rząd małych kart przesuwany w bok; panel
+       nie reaguje na filtry ani wyszukiwarkę. Bez dostępu panel jest
+       ukryty i pusty (tytuły nie wyciekają). Gdy nie ma ani ostatnio
+       czytanych, ani ulubionych, panel zostaje widoczny z napisem,
+       jak dodać ulubione / zacząć czytać — inaczej nie byłoby
+       wiadomo, że zakładki istnieją. Wybrana zakładka jest
+       zapamiętywana lokalnie (LS_TAB). */
+    let libTab = storeGet(LS_TAB, "recent") === "favorites" ? "favorites" : "recent";
+    function favAll() {
+      const v = storeGet(LS_FAV, {});
+      return (v && typeof v === "object") ? v : {};
+    }
+    function isFavorite(bookId) {
+      const f = favAll()[bookId];
+      return !!(f && f.fav);
+    }
+    /* wpis ulubionych {ts, fav}: usunięcie to nagrobek fav:false
+       z nowym ts, żeby przy scalaniu przez konto wygrywał ze starszym
+       dodaniem z innego urządzenia i książka nie wracała do ulubionych */
+    function setFavorite(bookId, fav) {
+      const all = favAll();
+      all[bookId] = { ts: Date.now(), fav: !!fav };
+      storeSet(LS_FAV, all);
+      if (window.__czytelniaFavSync) window.__czytelniaFavSync.queue(bookId, all[bookId]);
+    }
+    function toggleFavorite(bookId) {
+      setFavorite(bookId, !isFavorite(bookId));
+      renderLibrary(); refreshReaderFav();
+    }
+    /* usunięcie książki zdejmuje ją też z ulubionych (lokalnie i chmura) */
+    function removeFavorite(bookId) { setFavorite(bookId, false); }
+    function refreshReaderFav() {
+      const btn = $("#btnReaderFav"); if (!btn) return;
+      const fav = !!(R.book && isFavorite(R.book.id));
+      btn.textContent = fav ? "♥" : "♡";
+      btn.classList.toggle("fav-on", fav);
+      btn.setAttribute("aria-label", t(fav ? "Usuń z ulubionych" : "Dodaj do ulubionych"));
+      btn.title = btn.getAttribute("aria-label");
+    }
     let recentSignature = null;
     function renderRecent() {
-      const panel = $("#recentPanel"), row = $("#recentRow");
-      if (!panel || !row) return;
-      if (!libraryAccessGranted) {
-        panel.classList.add("hidden"); row.innerHTML = ""; recentSignature = null;
+      const panel = $("#recentPanel"), row = $("#recentRow"), empty = $("#recentEmpty");
+      if (!panel || !row || !empty) return;
+      if (!libraryAccessGranted || !books.length) {
+        panel.classList.add("hidden"); row.innerHTML = "";
+        empty.textContent = ""; empty.classList.add("hidden");
+        recentSignature = null;
         return;
       }
+      panel.classList.remove("hidden");
+      const tabRecent = $("#tabRecent"), tabFav = $("#tabFavorites");
+      tabRecent.classList.toggle("active", libTab === "recent");
+      tabFav.classList.toggle("active", libTab === "favorites");
+      tabRecent.setAttribute("aria-selected", libTab === "recent" ? "true" : "false");
+      tabFav.setAttribute("aria-selected", libTab === "favorites" ? "true" : "false");
       const posAll = storeGet(LS_POS, {});
-      const recent = books
-        .filter((book) => posAll[book.id])
-        .sort((a, b) => ((posAll[b.id].ts || 0) - (posAll[a.id].ts || 0)))
-        .slice(0, 10);
+      const favs = favAll();
+      const list = libTab === "favorites"
+        ? books.filter((book) => favs[book.id] && favs[book.id].fav)
+            .sort((a, b) => ((favs[b.id].ts || 0) - (favs[a.id].ts || 0)))
+        : books.filter((book) => posAll[book.id])
+            .sort((a, b) => ((posAll[b.id].ts || 0) - (posAll[a.id].ts || 0)))
+            .slice(0, 10);
       // nie buduj kart od nowa przy każdym renderLibrary (np. wpisywaniu
       // w wyszukiwarce), żeby rząd nie tracił pozycji przesunięcia
-      const signature = recent.map((book) =>
-        book.id + ":" + (posAll[book.id].ts || 0) + ":" + bookProgress(book)).join("|");
+      const signature = libTab + "|" + list.map((book) =>
+        book.id + ":" + (((libTab === "favorites" ? favs[book.id] : posAll[book.id]) || {}).ts || 0) +
+        ":" + bookProgress(book)).join("|");
       if (signature === recentSignature) return;
       recentSignature = signature;
       row.innerHTML = "";
-      panel.classList.toggle("hidden", recent.length === 0);
-      recent.forEach((book) => {
+      empty.classList.toggle("hidden", list.length > 0);
+      empty.textContent = list.length ? "" : t(libTab === "favorites"
+        ? "Nie masz jeszcze ulubionych książek. Stuknij serduszko przy książce w Bibliotece, aby dodać ją do ulubionych."
+        : "Brak ostatnio czytanych książek. Zacznij czytać książkę z Biblioteki, a pojawi się tutaj.");
+      list.forEach((book) => {
         const pct = bookProgress(book);
         const card = document.createElement("button");
         card.type = "button"; card.className = "recent-card";
@@ -2791,7 +2891,7 @@
           '<div class="cover">' + (book.cover ? '<img alt="" src="' + book.cover + '\" />' : '<span class="cov-band"></span><span class="cov-title">' + esc(book.title) + '</span><span class="cov-author">' + esc(book.author || "") + "</span>") + "</div>" +
           '<div class="recent-title">' + esc(book.title) + "</div>" +
           '<div class="book-prog"><i style="width:' + pct + '%"></i></div>' +
-          '<div class="book-prog-label">' + tf("Przeczytano {n}%", { n: pct }) + "</div>";
+          '<div class="book-prog-label">' + (pct > 0 ? tf("Przeczytano {n}%", { n: pct }) : t("Jeszcze nieczytana")) + "</div>";
         card.addEventListener("click", () => openReader(book.id));
         row.appendChild(card);
       });
@@ -2915,9 +3015,22 @@
           '<div class="book-prog"><i style="width:' + pct + '%"></i></div>' +
           '<div class="book-prog-label">' + (pct > 0 ? tf("Przeczytano {n}%", { n: pct }) : t("Jeszcze nieczytana")) + "</div>";
         card.addEventListener("click", () => openReader(book.id));
-        grid.appendChild(card);
+        const wrap = document.createElement("div");
+        wrap.className = "book-card-wrap";
+        const heart = document.createElement("button");
+        heart.type = "button";
+        heart.className = "fav-btn" + (isFavorite(book.id) ? " fav-on" : "");
+        heart.textContent = isFavorite(book.id) ? "♥" : "♡";
+        heart.setAttribute("aria-label", t(isFavorite(book.id) ? "Usuń z ulubionych" : "Dodaj do ulubionych"));
+        heart.title = heart.getAttribute("aria-label");
+        heart.addEventListener("click", (e) => { e.stopPropagation(); toggleFavorite(book.id); });
+        wrap.appendChild(card); wrap.appendChild(heart);
+        grid.appendChild(wrap);
       });
     }
+    const setLibTab = (tab) => { libTab = tab; storeSet(LS_TAB, tab); renderRecent(); };
+    $("#tabRecent").addEventListener("click", () => setLibTab("recent"));
+    $("#tabFavorites").addEventListener("click", () => setLibTab("favorites"));
     $("#libSearch").addEventListener("input", renderLibrary);
     $("#libCategory").addEventListener("change", renderLibrary);
     $("#libAuthor").addEventListener("change", renderLibrary);
@@ -3277,6 +3390,7 @@
       if (!R.book) return;
       const book = R.book;
       $("#readerBookTitle").textContent = book.title;
+      refreshReaderFav();
       $("#readerChapterTitle").textContent = book.chapters[R.chapter].title;
       if (!keepFrac) { R.frac = 0; R.page = 0; R.pendingFrac = 0; }
       else R.pendingFrac = R.frac;
@@ -3367,6 +3481,7 @@
       renderLibrary(); showView("library");
     }
     $("#btnReaderBack").addEventListener("click", closeReader);
+    $("#btnReaderFav").addEventListener("click", () => { if (R.book) toggleFavorite(R.book.id); });
 
     /* ---- tryby ---- */
     function applyReaderTheme() {
@@ -5577,6 +5692,7 @@
       }
       const pos = storeGet(LS_POS, {}); delete pos[book.id]; storeSet(LS_POS, pos);
       if (window.__czytelniaPosSync) window.__czytelniaPosSync.remove(book.id);
+      removeFavorite(book.id);
       closeEditor(); toast(t("Usunięto książkę."));
     });
 
@@ -5679,7 +5795,8 @@
         // nie wypadło w połowie jej zapisu
         for (let i = 0; i < 200 && repoSyncRunning; i++) await repoDelay(150);
         try { localStorage.clear(); } catch (e) { /* gdyby clear() było zablokowane, własne klucze usuwamy poniżej */ }
-        [LS_BOOKS, LS_SETTINGS, LS_POS, LS_REPO].forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+        [LS_BOOKS, LS_SETTINGS, LS_POS, LS_REPO, LS_FAV, LS_TAB].forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+        libTab = "recent"; recentSignature = null;
         await clearStoredBooks(); // książki z IndexedDB też znikają
         books = [];
         await persistBooks(); // zapisuje pustą bibliotekę — bez książki przykładowej
@@ -5690,8 +5807,9 @@
         setSyncError(null);
         toast(t("Wyczyszczono wszystkie dane lokalne. Pobieram książki tylko z GitHub…"));
         const outcome = await syncRepoBooks(true); // lista książek pobiera się z zaszyfrowanego manifestu
-        // reset czyści tylko to urządzenie; postęp z konta wraca od razu
+        // reset czyści tylko to urządzenie; postęp i ulubione z konta wracają od razu
         if (window.__czytelniaPosSync) window.__czytelniaPosSync.mergeFromProfile();
+        if (window.__czytelniaFavSync) window.__czytelniaFavSync.mergeFromProfile();
         if (!books.length) {
           if (!syncErrorMsg) setSyncError(outcome === "key-missing"
             ? t("Klucz biblioteki nie jest jeszcze ustawiony. Administrator musi wstawić klucz w panelu administratora.")
@@ -6127,6 +6245,7 @@
       storeSet(LS_REPO, { v: 2, deletedEncIds: deleted });
       const pos = storeGet(LS_POS, {}); delete pos[book.id]; storeSet(LS_POS, pos);
       if (window.__czytelniaPosSync) window.__czytelniaPosSync.remove(book.id);
+      removeFavorite(book.id);
       await persistBooks();
       closeEditor(); renderLibrary(); renderAdminList();
       toast(fileLeft
@@ -6265,7 +6384,7 @@
         if (AuthState.unsubUsers) { AuthState.unsubUsers(); AuthState.unsubUsers = null; }
         $("#btnSignOut").classList.toggle("hidden", !user);
         refreshAdminButtons();
-        if (!user) { if (window.__czytelniaPosSync) window.__czytelniaPosSync.reset(); AuthState.profile = null; AuthState.isAdmin = false; libraryAccessGranted = false; libraryKeyPromise = null; $("#libraryKeyCard").classList.add("hidden"); $("#githubTokenCard").classList.add("hidden"); renderLibrary(); showAuthGate("Zaloguj się kontem Google, aby zobaczyć bibliotekę. Dostęp przyznaje administrator strony.", true, false); return; }
+        if (!user) { if (window.__czytelniaPosSync) window.__czytelniaPosSync.reset(); if (window.__czytelniaFavSync) window.__czytelniaFavSync.reset(); AuthState.profile = null; AuthState.isAdmin = false; libraryAccessGranted = false; libraryKeyPromise = null; $("#libraryKeyCard").classList.add("hidden"); $("#githubTokenCard").classList.add("hidden"); renderLibrary(); showAuthGate("Zaloguj się kontem Google, aby zobaczyć bibliotekę. Dostęp przyznaje administrator strony.", true, false); return; }
         AuthState.isAdmin = (user.email || "").toLowerCase() === ADMIN_EMAIL;
         const ref = AuthState.db.collection("users").doc(user.uid);
         const snap = await ref.get();
@@ -6296,6 +6415,7 @@
             // wywoływane przy każdej zmianie profilu, ale scalanie jest
             // idempotentne i nie zapętla zapisów
             if (window.__czytelniaPosSync) window.__czytelniaPosSync.mergeFromProfile();
+            if (window.__czytelniaFavSync) window.__czytelniaFavSync.mergeFromProfile();
           } else {
             libraryAccessGranted = false;
             libraryKeyPromise = null; // klucz znika z pamięci
@@ -6473,6 +6593,62 @@
       };
       document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
     })();
+    /* ================= synchronizacja ulubionych przez konto =================
+       Ulubione (serduszka) są zapisywane także w dokumencie
+       users/{uid} w polu favorites {bookId:{ts, fav}}, osobno od
+       positions i activity. Usunięcie z ulubionych to nagrobek
+       fav:false z nowym ts — przy scalaniu wygrywa nowszy ts dla
+       każdej książki, więc usunięcie na jednym urządzeniu nie wraca
+       z drugiego. Lokalny zapis (LS_FAV) działa od razu i offline;
+       po zalogowaniu scalanie lokalne+chmura dogrywa lokalne nowsze
+       do chmury. Każdy czytelnik ma tylko swoje ulubione (własny
+       dokument, reguły Firestore bez zmian). Niezalogowany/pending:
+       żadnego zapisu do chmury. Błędy sieci są ciche — lokalny zapis
+       zostaje, a scalanie przy następnym logowaniu wyrówna chmurę. */
+    (function initFavSync() {
+      const pending = {}; // bookId -> {ts, fav}
+      const canSync = () => !!(AuthState.user && AuthState.db &&
+        (AuthState.isAdmin || (AuthState.profile && AuthState.profile.status === "approved")));
+      const clean = (f) => {
+        if (!f || typeof f !== "object") return null;
+        const ts = Number(f.ts) || 0;
+        if (!ts) return null;
+        return { ts, fav: !!f.fav };
+      };
+      function flush() {
+        const ids = Object.keys(pending);
+        if (!ids.length) return Promise.resolve();
+        if (!canSync()) { ids.forEach((id) => delete pending[id]); return Promise.resolve(); }
+        const upd = {};
+        ids.forEach((id) => { upd["favorites." + id] = pending[id]; delete pending[id]; });
+        return AuthState.db.collection("users").doc(AuthState.user.uid)
+          .update(upd).catch(() => {}); // cicho: wyrówna następne scalanie
+      }
+      function mergeFromProfile() {
+        if (!canSync()) return;
+        const cloud = (AuthState.profile && AuthState.profile.favorites) || {};
+        const local = favAll();
+        const merged = {};
+        let localChanged = false;
+        const ids = new Set([...Object.keys(local), ...Object.keys(cloud)]);
+        ids.forEach((id) => {
+          const l = clean(local[id]), c = clean(cloud[id]);
+          const winner = l && c ? (l.ts >= c.ts ? l : c) : (l || c);
+          if (!winner) return;
+          merged[id] = winner;
+          if (!l || l.ts !== winner.ts || l.fav !== winner.fav) localChanged = true;
+          if (l && (!c || l.ts > c.ts) && !(id in pending)) pending[id] = l;
+        });
+        if (localChanged) { storeSet(LS_FAV, merged); renderLibrary(); refreshReaderFav(); }
+        if (Object.keys(pending).length) flush();
+      }
+      window.__czytelniaFavSync = {
+        queue(bookId, f) { if (!canSync()) return; const c = clean(f); if (c) { pending[bookId] = c; flush(); } },
+        flush,
+        mergeFromProfile,
+        reset() { Object.keys(pending).forEach((id) => delete pending[id]); },
+      };
+    })();
     /* Hak do testów lokalnych (bez Firebase): działa wyłącznie na
        localhost / pliku lokalnym, na stronie produkcyjnej go nie ma.
        Sam hak niczego nie odszyfruje — test musi podać prawdziwy klucz. */
@@ -6491,9 +6667,10 @@
           AuthState.profile = profile; AuthState.isAdmin = false;
           libraryAccessGranted = true; hideAuthGate(); renderLibrary();
           window.__czytelniaPosSync.mergeFromProfile();
+          window.__czytelniaFavSync.mergeFromProfile();
         },
-        posSyncFlush() { return window.__czytelniaPosSync.flush(); },
-        posSyncReset() { AuthState.user = null; AuthState.profile = null; AuthState.db = null; window.__czytelniaPosSync.reset(); }
+        posSyncFlush() { return Promise.all([window.__czytelniaPosSync.flush(), window.__czytelniaFavSync.flush()]); },
+        posSyncReset() { AuthState.user = null; AuthState.profile = null; AuthState.db = null; window.__czytelniaPosSync.reset(); window.__czytelniaFavSync.reset(); }
       };
     }
     initAuth();
