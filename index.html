@@ -88,8 +88,15 @@
         .lib-actions #btnGoAdmin{ order:2; }
         .lib-actions #btnUsersBell{ order:3; }
         .lib-actions #btnSignOut{ order:4; }
-        /* zwykły czytelnik (bez dzwonka): Wyloguj na całą szerokość drugiego rzędu */
-        .lib-actions:not(:has(#btnUsersBell:not(.hidden))) #btnSignOut{ flex-basis:100%; }
+        /* zwykły czytelnik (bez dzwonka): mały Wyloguj w prawym górnym
+           rogu, obok tytułu Czytelnia — nie na całą szerokość */
+        .lib-head{ position:relative; }
+        .lib-actions:not(:has(#btnUsersBell:not(.hidden))){
+          position:absolute; top:0; right:0; width:auto;
+        }
+        .lib-actions:not(:has(#btnUsersBell:not(.hidden))) #btnSignOut{
+          flex:0 0 auto; min-height:36px; padding:6px 12px; font-size:13px;
+        }
       }
       /* panel biblioteki z filtrem — układ jak w Bibliotece EPUB PRO */
       .lib-panel{ background:var(--panel); border:1px solid var(--border-soft); border-radius:var(--radius); padding:18px; margin-top:20px; }
@@ -2209,6 +2216,12 @@
        i polskie znaki diakrytyczne */
     function normLooseText(s) {
       return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase().replace(/ł/g, "l");
+    }
+    /* Dopasowanie książek tytuł+autor odporne także na kropki i spacje
+       w inicjałach („J.K. Rowling” = „J. K. Rowling” po ujednoliceniu
+       pisowni autorów) oraz inną interpunkcję. */
+    function normMatchText(s) {
+      return normLooseText(s).replace(/[^\p{L}\p{N}]/gu, "");
     }
     /* Treść rozdziału czasem zaczyna się tym samym tytułem, który czytnik
        i eksporty dopisują od siebie — wtedy tytuł widać dwa razy. Tytuł na
@@ -5719,9 +5732,9 @@
           // po tytule i autorze, żeby zachować postęp czytania
           let book = books.find((b) => b.encId === entry.id) || null;
           if (!book) {
-            const nt = normLooseText(entry.title), na = normLooseText(entry.author);
+            const nt = normMatchText(entry.title), na = normMatchText(entry.author);
             book = books.find((b) => !b.encId && (b.repoPath || b.encFile) &&
-              normLooseText(b.title) === nt && normLooseText(b.author) === na) || null;
+              normMatchText(b.title) === nt && normMatchText(b.author) === na) || null;
           }
           if (!book) {
             if (deletedEncIds.includes(entry.id)) continue; // usunięta ręcznie — nie wraca
@@ -5750,11 +5763,47 @@
           book.chapterCount = book.chapters.length || entry.chapterCount || 0;
           delete book.repoPath; delete book.repoSha;
         }
-        // książki z repo, których nie ma już w manifeście, znikają
-        // z biblioteki (postęp czytania zostaje zapisany pod id książki);
-        // książki dodane ręcznie nie są ruszane
+        // Książki z repo, których nie ma już w manifeście, znikają
+        // z biblioteki. To samo dotyczy starych jawnych książek ze
+        // starej synchronizacji repo (repoPath, bez encId): jeśli ich
+        // tytuł+autor odpowiada wpisowi manifestu, to duplikat książki
+        // zaszyfrowanej (np. „J.K. Rowling” sprzed ujednolicenia autorów
+        // obok „J. K. Rowling” z manifestu) — duplikat znika, a jego
+        // postęp czytania i pobrana treść przechodzą na książkę
+        // z manifestu, jeśli ta ich jeszcze nie ma. Stara książka
+        // z repoPath bez odpowiednika w manifeście też znika (usunięta
+        // dla wszystkich). Książki dodane ręcznie (bez repoPath
+        // i bez encId) nie są ruszane, nawet o tym samym tytule.
+        const entryByMatchKey = new Map();
+        for (const entry of entries) {
+          if (!entry || !entry.id) continue;
+          const k = normMatchText(entry.title) + "|" + normMatchText(entry.author);
+          if (!entryByMatchKey.has(k)) entryByMatchKey.set(k, []);
+          entryByMatchKey.get(k).push(entry);
+        }
         const before = books.length;
-        books = books.filter((b) => !b.encId || seenEncIds.has(b.encId));
+        const posAll = storeGet(LS_POS, {});
+        let posChanged = false;
+        books = books.filter((b) => {
+          if (b.encId) return seenEncIds.has(b.encId);
+          if (!b.repoPath) return true; // import ręczny — zostaje
+          const candidates = entryByMatchKey.get(normMatchText(b.title) + "|" + normMatchText(b.author)) || [];
+          const entry = candidates.find((e) => normLang(e.lang) === normLang(b.lang)) || candidates[0] || null;
+          if (entry) {
+            const target = books.find((x) => x.encId === entry.id);
+            if (target) {
+              if (posAll[b.id] && !posAll[target.id]) { posAll[target.id] = posAll[b.id]; posChanged = true; }
+              if ((!target.chapters || !target.chapters.length) && b.chapters && b.chapters.length) {
+                target.chapters = b.chapters;
+                target.chapterCount = b.chapters.length;
+                if (!target.cover && b.cover) target.cover = b.cover;
+              }
+            }
+          }
+          if (posAll[b.id]) { delete posAll[b.id]; posChanged = true; }
+          return false;
+        });
+        if (posChanged) storeSet(LS_POS, posAll);
         const removed = before - books.length;
         if (added || updated || removed) {
           await persistBooks();
