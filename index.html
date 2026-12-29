@@ -543,14 +543,14 @@
             <h1>Czytelnia</h1>
           </div>
           <div class="lib-actions">
-            <label class="btn" for="fileImport" role="button">
+            <label class="btn hidden" id="btnImportLabel" for="fileImport" role="button">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               Importuj EPUB / TXT
             </label>
             <input id="fileImport" type="file" accept=".epub,.txt" class="hidden" />
             <button class="btn bell-wrap hidden" id="btnUsersBell" type="button" aria-label="Użytkownicy">🔔 <span>Użytkownicy</span><span class="bell-badge hidden" id="bellBadge">0</span></button>
             <button class="btn hidden" id="btnSignOut" type="button">Wyloguj</button>
-            <button class="btn primary" id="btnGoAdmin" type="button">
+            <button class="btn primary hidden" id="btnGoAdmin" type="button">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
               Panel administratora
             </button>
@@ -735,6 +735,19 @@
             <div class="adm-row">
               <input type="password" id="libraryKeyInput" placeholder="Wklej klucz biblioteki" autocomplete="off" style="flex:1; min-width:220px; min-height:44px; padding:10px 12px; border-radius:12px; border:1px solid var(--border); background:var(--panel); color:var(--text); font-size:15px;" />
               <button class="btn primary" id="btnSaveLibraryKey" type="button">Wstaw klucz do Firebase</button>
+            </div>
+          </div>
+          <div class="adm-card hidden" id="githubTokenCard">
+            <h2>Token GitHub (zmiany dla wszystkich)</h2>
+            <p style="margin:0 0 14px; line-height:1.55; color:var(--dim);">
+              Token pozwala panelowi usuwać książki i publikować poprawki dla wszystkich czytelników.
+              Zapisuje się tylko w tej przeglądarce, na tym urządzeniu — nie ma go na stronie ani u innych osób.
+            </p>
+            <p id="githubTokenState" style="margin:0 0 14px; line-height:1.55; font-weight:700;"></p>
+            <div class="adm-row">
+              <input type="password" id="githubTokenInput" placeholder="Wklej token GitHub" autocomplete="off" style="flex:1; min-width:220px; min-height:48px; padding:10px 12px; border-radius:12px; border:1px solid var(--border); background:var(--panel); color:var(--text); font-size:15px;" />
+              <button class="btn primary" id="btnSaveGithubToken" type="button" style="min-height:48px;">Zapisz token na tym urządzeniu</button>
+              <button class="btn danger hidden" id="btnRemoveGithubToken" type="button" style="min-height:48px;">Usuń token z tego urządzenia</button>
             </div>
           </div>
           <div class="adm-card">
@@ -981,6 +994,19 @@
                 <h3>Usuń książkę</h3>
                 <button class="btn small danger" id="btnDeleteBook" type="button">Usuń książkę</button>
               </div>
+            </div>
+          </div>
+
+          <div class="adm-card" style="margin-top:16px;">
+            <h2>Zmiany dla wszystkich czytelników</h2>
+            <p style="margin:0 0 14px; line-height:1.55; color:var(--dim);">
+              Te przyciski zmieniają książkę na GitHubie, więc skutek widzą wszyscy zatwierdzeni czytelnicy.
+              Działają tylko z tokenem GitHub zapisanym na tym urządzeniu.
+            </p>
+            <p id="githubAllNote" style="margin:0 0 14px; line-height:1.55; font-weight:700;"></p>
+            <div class="adm-row">
+              <button class="btn primary" id="btnPublishAll" type="button" style="min-height:52px; font-size:16px;">Opublikuj zmiany dla wszystkich</button>
+              <button class="btn danger" id="btnDeleteAll" type="button" style="min-height:52px; font-size:16px;">Usuń dla wszystkich</button>
             </div>
           </div>
         </div>
@@ -2111,6 +2137,38 @@
       "Nie udało się otworzyć tej książki. Spróbuj ponownie za chwilę.": {"ja": "この本を開けませんでした。少し待ってからもう一度お試しください。", "en": "Could not open this book. Please try again in a moment."},
       "Klucz biblioteki nie jest jeszcze ustawiony. Administrator musi wstawić klucz w panelu administratora.": {"ja": "ライブラリの鍵がまだ設定されていません。管理者が管理パネルで鍵を入れる必要があります。", "en": "The library key is not set yet. The administrator must insert it in the admin panel."},
       "Nie udało się pobrać listy książek. Sprawdź połączenie z internetem i naciśnij „Spróbuj ponownie”.": {"ja": "本のリストを取得できませんでした。インターネット接続を確認して「再試行」を押してください。", "en": "Could not download the book list. Check your internet connection and press “Try again”."}
+    });
+    Object.assign(I18N, {
+      "Token GitHub (zmiany dla wszystkich)": {"ja": "GitHubトークン（全員への変更）", "en": "GitHub token (changes for everyone)"},
+      "Token pozwala panelowi usuwać książki i publikować poprawki dla wszystkich czytelników. Zapisuje się tylko w tej przeglądarce, na tym urządzeniu — nie ma go na stronie ani u innych osób.": {"ja": "トークンがあると、管理パネルから本の削除や修正を全読者に反映できます。トークンはこの端末のこのブラウザにだけ保存され、サイト上にも他の人のところにもありません。", "en": "The token lets the panel delete books and publish corrections for all readers. It is stored only in this browser on this device — it is not on the site or with anyone else."},
+      "Wklej token GitHub": {"ja": "GitHubトークンを貼り付け", "en": "Paste the GitHub token"},
+      "Zapisz token na tym urządzeniu": {"ja": "トークンをこの端末に保存", "en": "Save the token on this device"},
+      "Usuń token z tego urządzenia": {"ja": "トークンをこの端末から削除", "en": "Remove the token from this device"},
+      "Token GitHub jest zapisany na tym urządzeniu.": {"ja": "GitHubトークンはこの端末に保存されています。", "en": "The GitHub token is saved on this device."},
+      "Brak tokenu GitHub na tym urządzeniu. Wklej token powyżej, aby usuwać i publikować zmiany dla wszystkich.": {"ja": "この端末にGitHubトークンがありません。全員への削除・公開をするには、上にトークンを貼り付けてください。", "en": "No GitHub token on this device. Paste the token above to delete and publish changes for everyone."},
+      "Token zapisany na tym urządzeniu.": {"ja": "トークンをこの端末に保存しました。", "en": "Token saved on this device."},
+      "Token usunięty z tego urządzenia.": {"ja": "トークンをこの端末から削除しました。", "en": "Token removed from this device."},
+      "Wklej najpierw token GitHub.": {"ja": "まずGitHubトークンを貼り付けてください。", "en": "Paste the GitHub token first."},
+      "Zmiany dla wszystkich czytelników": {"ja": "全読者への変更", "en": "Changes for all readers"},
+      "Te przyciski zmieniają książkę na GitHubie, więc skutek widzą wszyscy zatwierdzeni czytelnicy. Działają tylko z tokenem GitHub zapisanym na tym urządzeniu.": {"ja": "これらのボタンはGitHub上の本を変更するので、承認済みの全読者に反映されます。この端末に保存されたGitHubトークンがある場合だけ使えます。", "en": "These buttons change the book on GitHub, so every approved reader sees the result. They work only with a GitHub token saved on this device."},
+      "Opublikuj zmiany dla wszystkich": {"ja": "変更を全員に公開", "en": "Publish changes for everyone"},
+      "Usuń dla wszystkich": {"ja": "全員から削除", "en": "Delete for everyone"},
+      "Aby zmieniać książki dla wszystkich, zapisz token GitHub w panelu administratora (karta „Token GitHub”).": {"ja": "全員への変更をするには、管理パネルの「GitHubトークン」でトークンを保存してください。", "en": "To change books for everyone, save a GitHub token in the admin panel (the “GitHub token” card)."},
+      "Ta książka jest tylko na tym urządzeniu (import lokalny), więc nie można jej zmienić dla wszystkich.": {"ja": "この本はこの端末だけにあります（ローカル取り込み）ので、全員への変更はできません。", "en": "This book exists only on this device (local import), so it cannot be changed for everyone."},
+      "Usunąć książkę „{title}” dla wszystkich czytelników? Zniknie z Czytelni u każdego.": {"ja": "「{title}」を全読者から削除しますか？全員のライブラリから消えます。", "en": "Delete the book “{title}” for all readers? It will disappear from everyone's library."},
+      "Czy na pewno? Książka „{title}” zostanie usunięta dla wszystkich. Z panelu tego nie cofniesz.": {"ja": "本当に削除しますか？「{title}」は全員から削除されます。パネルからは元に戻せません。", "en": "Are you sure? The book “{title}” will be deleted for everyone. You cannot undo this from the panel."},
+      "Opublikować zmiany książki „{title}” dla wszystkich czytelników? Wszyscy zobaczą nowy tekst.": {"ja": "「{title}」の変更を全読者に公開しますか？全員が新しい本文を見ることになります。", "en": "Publish the changes to “{title}” for all readers? Everyone will see the new text."},
+      "Czy na pewno opublikować? Książka „{title}” zmieni się u wszystkich czytelników.": {"ja": "本当に公開しますか？「{title}」は全読者のところで変わります。", "en": "Publish for sure? The book “{title}” will change for all readers."},
+      "Pracuję…": {"ja": "処理中…", "en": "Working…"},
+      "Książka usunięta dla wszystkich.": {"ja": "本を全員から削除しました。", "en": "Book deleted for everyone."},
+      "Książka zniknęła z listy dla wszystkich, ale jej pliku nie udało się usunąć z GitHuba. Powiedz o tym Vegetcie.": {"ja": "本は全員のリストから消えましたが、GitHub上のファイルを削除できませんでした。Vegetaに伝えてください。", "en": "The book is gone from everyone's list, but its file could not be deleted from GitHub. Tell Vegeta about it."},
+      "Zmiany opublikowane dla wszystkich.": {"ja": "変更を全員に公開しました。", "en": "Changes published for everyone."},
+      "GitHub odrzucił token. Sprawdź, czy token jest ważny i ma prawo zapisu do repozytorium Czytelni.": {"ja": "GitHubがトークンを拒否しました。トークンが有効で、Czytelniaのリポジトリへの書き込み権限があるか確認してください。", "en": "GitHub rejected the token. Check that the token is valid and may write to the Czytelnia repository."},
+      "Brak połączenia z GitHubem. Sprawdź internet i spróbuj ponownie.": {"ja": "GitHubに接続できません。インターネットを確認して、もう一度試してください。", "en": "No connection to GitHub. Check the internet and try again."},
+      "Lista książek zmieniła się w międzyczasie. Spróbuj jeszcze raz.": {"ja": "その間に本のリストが変わりました。もう一度試してください。", "en": "The book list changed in the meantime. Please try again."},
+      "Tej książki nie ma już na liście książek dla wszystkich. Odśwież Czytelnię.": {"ja": "この本は全員のリストにすでにありません。Czytelniaを更新してください。", "en": "This book is no longer on everyone's book list. Refresh Czytelnia."},
+      "Nie udało się wykonać zmiany dla wszystkich. Spróbuj ponownie za chwilę.": {"ja": "全員への変更ができませんでした。少し待ってからもう一度試してください。", "en": "The change for everyone failed. Please try again in a moment."},
+      "Książka nie ma jeszcze treści na tym urządzeniu. Otwórz ją najpierw w czytniku.": {"ja": "この本の本文はまだこの端末にありません。まずリーダーで開いてください。", "en": "This book has no content on this device yet. Open it in the reader first."}
     });
     function t(s) {
       if (UI_LANG === "pl") return s;
@@ -3630,6 +3688,7 @@
       $("#metaDesc").value = book.desc || "";
       syncCoverThumb();
       syncChapterUI(); loadChapterIntoEditor(); updateBookStats();
+      refreshGithubButtons();
       window.scrollTo(0, 0);
     }
     function closeEditor() {
@@ -4912,10 +4971,10 @@
       download(safeName(book.title) + ".html", new Blob([doc], { type: "text/html;charset=utf-8" }));
       toast(t("Pobrano plik HTML."));
     });
-    $("#btnExportEpub").addEventListener("click", async () => {
-      const book = adminBook(); if (!book) return;
-      saveChapterFromEditor();
-      try {
+    /* Buduje plik EPUB z bieżących rozdziałów/metadanych/okładki książki.
+       Używane przez eksport (pobranie pliku) i publikowanie zmian
+       dla wszystkich (zaszyfrowany plik trafia na GitHub). */
+    async function buildEpubBlob(book) {
         const zip = new JSZip();
         zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
         zip.folder("META-INF").file("container.xml",
@@ -5006,13 +5065,20 @@
           "<dc:title>" + esc(book.title) + "</dc:title>" +
           "<dc:creator>" + esc(book.author || t("Nieznany autor")) + "</dc:creator>" +
           "<dc:language>" + esc(book.lang || "pl") + "</dc:language>" +
+          (book.category ? "<dc:subject>" + esc(book.category) + "</dc:subject>" : "") +
           (book.desc ? "<dc:description>" + esc(book.desc) + "</dc:description>" : "") +
           '<meta property="dcterms:modified">' + new Date().toISOString().replace(/\.\d+Z$/, "Z") + "</meta>" + coverMeta + "</metadata>" +
           "<manifest>" + manifestItems.join("") + "</manifest>" +
           '<spine toc="ncx">' + spineItems.join("") + "</spine>" +
           (hasCoverPage ? '<guide><reference type="cover" title="' + esc(t("Okładka")) + '" href="cover.xhtml"/></guide>' : "") + "</package>";
         oebps.file("content.opf", opf);
-        const blob = await zip.generateAsync({ type: "blob", mimeType: "application/epub+zip" });
+        return zip.generateAsync({ type: "blob", mimeType: "application/epub+zip" });
+    }
+    $("#btnExportEpub").addEventListener("click", async () => {
+      const book = adminBook(); if (!book) return;
+      saveChapterFromEditor();
+      try {
+        const blob = await buildEpubBlob(book);
         download(safeName(book.title) + ".epub", blob);
         toast(t("Pobrano plik EPUB — interlinia akapitów jest w nim zapisana."));
       } catch (e) {
@@ -5566,7 +5632,7 @@
     async function importLibraryKey(b64) {
       const raw = b64ToBytes(b64);
       if (raw.length !== 32) throw new Error("zły klucz");
-      return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["decrypt"]);
+      return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
     }
     function fetchLibraryKey() {
       if (libraryKeyPromise) return libraryKeyPromise;
@@ -5716,6 +5782,283 @@
     window.addEventListener("pageshow", (e) => { if (e.persisted) syncRepoBooks(false); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) syncRepoBooks(false); });
 
+    /* ================= zmiany dla wszystkich (token GitHub) =================
+       Administrator może z panelu usunąć książkę albo opublikować jej
+       poprawki DLA WSZYSTKICH czytelników. Książki i lista książek leżą
+       w repozytorium dariuszt007/eBook jako zaszyfrowane pliki, więc
+       panel zapisuje je przez GitHub Contents API tokenem administratora.
+       Token jest zapisany WYŁĄCZNIE w localStorage tej przeglądarki na
+       tym urządzeniu: nie ma go w kodzie strony, w repozytorium ani
+       w Firebase, nie jest pokazywany ani logowany; wysyłany jest tylko
+       jako nagłówek Authorization do api.github.com. */
+    const LS_GH_TOKEN = "czytelnia_github_token_v1";
+    const GH_API = "https://api.github.com/repos/dariuszt007/eBook/contents/";
+    function getGithubToken() {
+      try { return (localStorage.getItem(LS_GH_TOKEN) || "").trim(); } catch (e) { return ""; }
+    }
+    /* Przyciski w prawym górnym rogu widzi tylko administrator:
+       Importuj EPUB / TXT, Panel administratora i dzwonek Użytkownicy.
+       Zatwierdzony czytelnik widzi tylko „Wyloguj” (na całą szerokość). */
+    function refreshAdminButtons() {
+      const admin = !!AuthState.isAdmin;
+      $("#btnImportLabel").classList.toggle("hidden", !admin);
+      $("#btnGoAdmin").classList.toggle("hidden", !admin);
+      $("#btnUsersBell").classList.toggle("hidden", !admin);
+    }
+    function refreshGithubTokenCard() {
+      const has = !!getGithubToken();
+      $("#githubTokenState").textContent = has
+        ? t("Token GitHub jest zapisany na tym urządzeniu.")
+        : t("Brak tokenu GitHub na tym urządzeniu. Wklej token powyżej, aby usuwać i publikować zmiany dla wszystkich.");
+      $("#btnRemoveGithubToken").classList.toggle("hidden", !has);
+    }
+    function refreshGithubButtons() {
+      const book = adminBook();
+      const pub = $("#btnPublishAll"), del = $("#btnDeleteAll"), note = $("#githubAllNote");
+      if (!pub || !del || !note) return;
+      pub.textContent = t("Opublikuj zmiany dla wszystkich");
+      del.textContent = t("Usuń dla wszystkich");
+      if (!book || !book.encId) {
+        pub.disabled = true; del.disabled = true;
+        note.textContent = t("Ta książka jest tylko na tym urządzeniu (import lokalny), więc nie można jej zmienić dla wszystkich.");
+      } else if (!getGithubToken()) {
+        pub.disabled = true; del.disabled = true;
+        note.textContent = t("Aby zmieniać książki dla wszystkich, zapisz token GitHub w panelu administratora (karta „Token GitHub”).");
+      } else {
+        pub.disabled = false; del.disabled = false;
+        note.textContent = "";
+      }
+    }
+    $("#btnSaveGithubToken").addEventListener("click", () => {
+      const input = $("#githubTokenInput");
+      const value = input.value.trim();
+      if (!value) { toast(t("Wklej najpierw token GitHub.")); return; }
+      try { localStorage.setItem(LS_GH_TOKEN, value); }
+      catch (e) { toast(t("Nie udało się wykonać zmiany dla wszystkich. Spróbuj ponownie za chwilę.")); return; }
+      input.value = "";
+      refreshGithubTokenCard(); refreshGithubButtons();
+      toast(t("Token zapisany na tym urządzeniu."));
+    });
+    $("#btnRemoveGithubToken").addEventListener("click", () => {
+      try { localStorage.removeItem(LS_GH_TOKEN); } catch (e) {}
+      $("#githubTokenInput").value = "";
+      refreshGithubTokenCard(); refreshGithubButtons();
+      toast(t("Token usunięty z tego urządzenia."));
+    });
+
+    /* ---- szyfrowanie i pomocnicze ---- */
+    async function encryptBin(fileName, plainBytes) {
+      const key = await fetchLibraryKey();
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const cipher = await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv, additionalData: new TextEncoder().encode("czytelnia-v1:" + fileName) },
+        key, plainBytes);
+      const magic = new TextEncoder().encode(ENC_MAGIC);
+      const out = new Uint8Array(magic.length + iv.length + cipher.byteLength);
+      out.set(magic, 0); out.set(iv, magic.length); out.set(new Uint8Array(cipher), magic.length + iv.length);
+      return out;
+    }
+    function bytesToB64(bytes) {
+      let bin = "";
+      const CH = 0x8000;
+      for (let i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+      return btoa(bin);
+    }
+    async function sha256Hex(bytes) {
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    /* miniatura okładki do manifestu: maks. 160 px, JPEG (jak dotychczas) */
+    function makeCoverThumb(dataUrl) {
+      return new Promise((resolve) => {
+        if (!dataUrl) { resolve(null); return; }
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const scale = Math.min(1, 160 / Math.max(img.naturalWidth || 160, img.naturalHeight || 160));
+            const w = Math.max(1, Math.round((img.naturalWidth || 160) * scale));
+            const h = Math.max(1, Math.round((img.naturalHeight || 160) * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = w; canvas.height = h;
+            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", 0.82));
+          } catch (e) { resolve(null); }
+        };
+        img.onerror = () => resolve(null);
+        img.src = dataUrl;
+      });
+    }
+
+    /* ---- GitHub Contents API (tylko api.github.com, token w nagłówku) ---- */
+    function ghFail(code) { const e = new Error(code); e.code = code; return e; }
+    async function ghFetch(path, opts) {
+      let res;
+      try {
+        res = await fetch(GH_API + path, Object.assign({}, opts, {
+          cache: "no-store",
+          headers: Object.assign({
+            "Authorization": "Bearer " + getGithubToken(),
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28"
+          }, (opts && opts.headers) || {})
+        }));
+      } catch (e) { throw ghFail("network"); }
+      if (res.status === 401 || res.status === 403) throw ghFail("token");
+      if (res.status === 409 || res.status === 422) throw ghFail("conflict");
+      if (res.status === 404) throw ghFail("not-found");
+      if (!res.ok) throw ghFail("http-" + res.status);
+      return res;
+    }
+    /* metadane pliku (sha); treść inline tylko dla plików do 1 MB —
+       manifest ma ok. 3 MB, więc jego treść pobieramy osobno jako raw */
+    async function ghGetMeta(path) {
+      const res = await ghFetch(path + "?ref=main", { method: "GET" });
+      const data = await res.json();
+      return { sha: data.sha, content: data.content || "" };
+    }
+    async function ghGetBytes(path, meta) {
+      if (meta && meta.content) return b64ToBytes(meta.content.replace(/\s/g, ""));
+      const res = await ghFetch(path + "?ref=main", {
+        method: "GET",
+        headers: { "Accept": "application/vnd.github.raw" }
+      });
+      return new Uint8Array(await res.arrayBuffer());
+    }
+    /* zapis pliku; przy konflikcie sha pobiera świeży sha i próbuje raz jeszcze.
+       Contents API przyjmuje pliki do 100 MB — największa książka ma ok. 21 MB. */
+    async function ghPutFile(path, bytes, message, sha) {
+      const body = (s) => JSON.stringify({ message, content: bytesToB64(bytes), branch: "main", sha: s });
+      try {
+        await ghFetch(path, { method: "PUT", body: body(sha) });
+      } catch (e) {
+        if (!e || e.code !== "conflict") throw e;
+        const fresh = await ghGetMeta(path);
+        await ghFetch(path, { method: "PUT", body: body(fresh.sha) });
+      }
+    }
+    async function ghDeleteFile(path, message) {
+      const meta = await ghGetMeta(path);
+      try {
+        await ghFetch(path, { method: "DELETE", body: JSON.stringify({ message, branch: "main", sha: meta.sha }) });
+      } catch (e) {
+        if (!e || e.code !== "conflict") throw e;
+        const fresh = await ghGetMeta(path);
+        await ghFetch(path, { method: "DELETE", body: JSON.stringify({ message, branch: "main", sha: fresh.sha }) });
+      }
+    }
+    async function fetchManifestForWrite() {
+      const meta = await ghGetMeta("manifest.bin");
+      const bytes = await ghGetBytes("manifest.bin", meta);
+      const plain = await decryptBin("manifest.bin", bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+      const manifest = JSON.parse(new TextDecoder().decode(plain));
+      if (!manifest || !Array.isArray(manifest.books)) throw ghFail("bad-manifest");
+      return { manifest, sha: meta.sha };
+    }
+    async function putManifest(manifest, message, sha) {
+      const plain = new TextEncoder().encode(JSON.stringify(manifest));
+      const cipher = await encryptBin("manifest.bin", plain);
+      await ghPutFile("manifest.bin", cipher, message, sha);
+    }
+    function ghErrorToast(e) {
+      const code = e && e.code;
+      if (code === "token") toast(t("GitHub odrzucił token. Sprawdź, czy token jest ważny i ma prawo zapisu do repozytorium Czytelni."), 8000);
+      else if (code === "network") toast(t("Brak połączenia z GitHubem. Sprawdź internet i spróbuj ponownie."), 8000);
+      else if (code === "conflict") toast(t("Lista książek zmieniła się w międzyczasie. Spróbuj jeszcze raz."), 8000);
+      else if (code === "not-in-manifest") toast(t("Tej książki nie ma już na liście książek dla wszystkich. Odśwież Czytelnię."), 8000);
+      else toast(t("Nie udało się wykonać zmiany dla wszystkich. Spróbuj ponownie za chwilę."), 8000);
+    }
+    function setGithubBusy(busy) {
+      const pub = $("#btnPublishAll"), del = $("#btnDeleteAll");
+      if (busy) {
+        pub.disabled = true; del.disabled = true;
+        pub.textContent = t("Pracuję…"); del.textContent = t("Pracuję…");
+      } else refreshGithubButtons();
+    }
+
+    /* ---- usunięcie książki dla wszystkich ----
+       Kolejność bezpieczna: najpierw nowa lista książek bez tej książki,
+       potem usunięcie jej pliku. Gdyby usunięcie pliku się nie udało,
+       książka i tak znika u wszystkich, bo nie ma jej na liście. */
+    async function deleteBookForAll(book) {
+      const { manifest, sha } = await fetchManifestForWrite();
+      const idx = manifest.books.findIndex((b) => b && b.id === book.encId);
+      if (idx === -1) throw ghFail("not-in-manifest");
+      const file = manifest.books[idx].file;
+      manifest.books.splice(idx, 1);
+      await putManifest(manifest,
+        "Czytelnia: lista książek po usunięciu (" + manifest.books.length + " książek, zaszyfrowana)", sha);
+      let fileLeft = false;
+      try { await ghDeleteFile(file, "Czytelnia: usunięta książka dla wszystkich"); }
+      catch (e) { if (!e || e.code !== "not-found") fileLeft = true; }
+      // lokalnie też znika i nie wraca przy synchronizacji
+      books = books.filter((b) => b.id !== book.id);
+      const syncState = storeGet(LS_REPO, {});
+      const deleted = (syncState && syncState.v === 2 && Array.isArray(syncState.deletedEncIds)) ? syncState.deletedEncIds : [];
+      if (!deleted.includes(book.encId)) deleted.push(book.encId);
+      storeSet(LS_REPO, { v: 2, deletedEncIds: deleted });
+      const pos = storeGet(LS_POS, {}); delete pos[book.id]; storeSet(LS_POS, pos);
+      await persistBooks();
+      closeEditor(); renderLibrary(); renderAdminList();
+      toast(fileLeft
+        ? t("Książka zniknęła z listy dla wszystkich, ale jej pliku nie udało się usunąć z GitHuba. Powiedz o tym Vegetcie.")
+        : t("Książka usunięta dla wszystkich."), fileLeft ? 9000 : 2600);
+    }
+    /* ---- publikowanie poprawek dla wszystkich ----
+       Ten sam plik ksiazka-XXXX.bin i ten sam wpis listy (id bez zmian),
+       więc postęp czytania czytelników zostaje. Najpierw plik książki,
+       potem lista z nowym rozmiarem i hashem. */
+    async function publishBookForAll(book) {
+      saveChapterFromEditor();
+      if (!book.chapters.length) { toast(t("Książka nie ma jeszcze treści na tym urządzeniu. Otwórz ją najpierw w czytniku."), 8000); return; }
+      const { manifest, sha } = await fetchManifestForWrite();
+      const entry = manifest.books.find((b) => b && b.id === book.encId);
+      if (!entry) throw ghFail("not-in-manifest");
+      const epubBlob = await buildEpubBlob(book);
+      const epubBytes = new Uint8Array(await epubBlob.arrayBuffer());
+      const cipher = await encryptBin(entry.file, epubBytes);
+      const meta = await ghGetMeta(entry.file);
+      await ghPutFile(entry.file, cipher, "Czytelnia: poprawiona książka dla wszystkich", meta.sha);
+      entry.title = book.title || entry.title;
+      entry.author = book.author || "";
+      entry.category = book.category || "";
+      entry.lang = normLang(book.lang) || entry.lang;
+      entry.chapterCount = book.chapters.length;
+      entry.size = epubBytes.length;
+      entry.sha256 = await sha256Hex(epubBytes);
+      const thumb = await makeCoverThumb(book.cover);
+      if (thumb) entry.coverThumb = thumb;
+      else if (!book.cover) entry.coverThumb = null;
+      await putManifest(manifest,
+        "Czytelnia: lista książek po poprawce (" + manifest.books.length + " książek, zaszyfrowana)", sha);
+      book.encSha256 = entry.sha256;
+      book.chapterCount = book.chapters.length;
+      await persistBooks();
+      renderLibrary(); renderAdminList();
+      toast(t("Zmiany opublikowane dla wszystkich."));
+    }
+    let githubBusy = false;
+    async function runGithubAction(kind) {
+      const book = adminBook();
+      if (!book || githubBusy) return;
+      if (!book.encId) { refreshGithubButtons(); return; }
+      if (!getGithubToken()) { refreshGithubButtons(); return; }
+      if (kind === "delete") {
+        if (!confirm(tf("Usunąć książkę „{title}” dla wszystkich czytelników? Zniknie z Czytelni u każdego.", { title: book.title }))) return;
+        if (!confirm(tf("Czy na pewno? Książka „{title}” zostanie usunięta dla wszystkich. Z panelu tego nie cofniesz.", { title: book.title }))) return;
+      } else {
+        if (!confirm(tf("Opublikować zmiany książki „{title}” dla wszystkich czytelników? Wszyscy zobaczą nowy tekst.", { title: book.title }))) return;
+        if (!confirm(tf("Czy na pewno opublikować? Książka „{title}” zmieni się u wszystkich czytelników.", { title: book.title }))) return;
+      }
+      githubBusy = true; setGithubBusy(true);
+      try {
+        if (kind === "delete") await deleteBookForAll(book);
+        else await publishBookForAll(book);
+      } catch (e) { ghErrorToast(e); }
+      finally { githubBusy = false; setGithubBusy(false); }
+    }
+    $("#btnDeleteAll").addEventListener("click", () => runGithubAction("delete"));
+    $("#btnPublishAll").addEventListener("click", () => runGithubAction("publish"));
+
 
     /* ================= logowanie Google (Firebase) =================
        KONFIGURACJA FIREBASE — wklej tutaj dane z konsoli Firebase:
@@ -5791,8 +6134,8 @@
         if (AuthState.unsubMe) { AuthState.unsubMe(); AuthState.unsubMe = null; }
         if (AuthState.unsubUsers) { AuthState.unsubUsers(); AuthState.unsubUsers = null; }
         $("#btnSignOut").classList.toggle("hidden", !user);
-        $("#btnUsersBell").classList.add("hidden");
-        if (!user) { AuthState.profile = null; AuthState.isAdmin = false; libraryAccessGranted = false; libraryKeyPromise = null; $("#libraryKeyCard").classList.add("hidden"); renderLibrary(); showAuthGate("Zaloguj się kontem Google, aby zobaczyć bibliotekę. Dostęp przyznaje administrator strony.", true, false); return; }
+        refreshAdminButtons();
+        if (!user) { AuthState.profile = null; AuthState.isAdmin = false; libraryAccessGranted = false; libraryKeyPromise = null; $("#libraryKeyCard").classList.add("hidden"); $("#githubTokenCard").classList.add("hidden"); renderLibrary(); showAuthGate("Zaloguj się kontem Google, aby zobaczyć bibliotekę. Dostęp przyznaje administrator strony.", true, false); return; }
         AuthState.isAdmin = (user.email || "").toLowerCase() === ADMIN_EMAIL;
         const ref = AuthState.db.collection("users").doc(user.uid);
         const snap = await ref.get();
@@ -5827,8 +6170,10 @@
           }
         });
         if (AuthState.isAdmin) {
-          $("#btnUsersBell").classList.remove("hidden");
+          refreshAdminButtons();
           $("#libraryKeyCard").classList.remove("hidden");
+          $("#githubTokenCard").classList.remove("hidden");
+          refreshGithubTokenCard(); refreshGithubButtons();
           AuthState.unsubUsers = AuthState.db.collection("users").onSnapshot((qs) => {
             AuthState.users = qs.docs.map((d) => Object.assign({ uid: d.id }, d.data()));
             const pending = AuthState.users.filter((u) => u.status === "pending").length;
@@ -5924,6 +6269,9 @@
         grant(key) { window.__czytelniaTestKey = key; libraryAccessGranted = true; hideAuthGate(); renderLibrary(); return syncRepoBooks(true); },
         revoke() { libraryAccessGranted = false; libraryKeyPromise = null; window.__czytelniaTestKey = null; renderLibrary(); },
         books() { return books; },
+        admin(bookId) { AuthState.isAdmin = true; $("#btnSignOut").classList.remove("hidden"); refreshAdminButtons(); $("#githubTokenCard").classList.remove("hidden"); refreshGithubTokenCard(); return openEditor(bookId); },
+        setAccess() { libraryAccessGranted = true; renderLibrary(); },
+        reader() { AuthState.isAdmin = false; $("#btnSignOut").classList.remove("hidden"); refreshAdminButtons(); $("#githubTokenCard").classList.add("hidden"); renderLibrary(); },
         openReader(id) { return openReader(id); }
       };
     }
