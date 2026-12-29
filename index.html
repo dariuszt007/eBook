@@ -1186,6 +1186,14 @@
   "ja": "お気に入りから削除",
   "en": "Remove from favorites"
  },
+ "Nie udało się teraz zapisać ulubionych na koncie. Zapiszą się przy następnym połączeniu.": {
+  "ja": "お気に入りをアカウントに保存できませんでした。次回接続時に保存されます。",
+  "en": "Favorites could not be saved to your account right now. They will be saved at the next connection."
+ },
+ "Nie udało się teraz zapisać postępu czytania na koncie. Zapisze się przy następnym połączeniu.": {
+  "ja": "読書の進み具合をアカウントに保存できませんでした。次回接続時に保存されます。",
+  "en": "Reading progress could not be saved to your account right now. It will be saved at the next connection."
+ },
  "· {n} książka": {
   "ja": "· {n}冊",
   "en": "· {n} book"
@@ -2851,8 +2859,38 @@
     }
 
     /* ================= biblioteka ================= */
+    /* Klucz synchronizacji przez konto: stałe encId książki z manifestu,
+       NIE lokalne book.id — lokalne id jest losowane osobno na każdym
+       urządzeniu (uid() przy pierwszym pobraniu listy), więc postęp
+       i ulubione zapisane pod lokalnym id z komputera nie pasowały do
+       żadnej książki na telefonie. Książki spoza manifestu (import
+       ręczny) używają lokalnego id. Wpisy spod starego lokalnego id
+       są rozpoznawane i przenoszone pod encId przy scalaniu. */
+    function syncKeyOf(book) { return book ? (book.encId || book.id) : null; }
+    function entryForBook(map, book) {
+      if (!book || !map) return null;
+      const k = syncKeyOf(book);
+      const a = map[k], b = k !== book.id ? map[book.id] : null;
+      if (a && b) return (a.ts || 0) >= (b.ts || 0) ? a : b;
+      return a || b || null;
+    }
+    /* mapa postępu/ulubionych: klucze będące lokalnym id znanej książki
+       z manifestu zamień na jej encId (przy kolizji wygrywa nowszy ts);
+       klucze nieznane (np. encId książki jeszcze niepobranej) zostają */
+    function normalizeSyncMap(map) {
+      const byLocal = {};
+      books.forEach((b) => { if (b.encId) byLocal[b.id] = b.encId; });
+      const out = {}; let changed = false;
+      Object.entries(map || {}).forEach(([k, v]) => {
+        const nk = byLocal[k] || k;
+        if (nk !== k) changed = true;
+        const cur = out[nk];
+        if (!cur || ((v && v.ts) || 0) >= ((cur && cur.ts) || 0)) out[nk] = v;
+      });
+      return { map: out, changed };
+    }
     function bookProgress(book) {
-      const pos = storeGet(LS_POS, {})[book.id];
+      const pos = entryForBook(storeGet(LS_POS, {}), book);
       const total = book.chapters.length || book.chapterCount || 0;
       if (!pos || !total) return 0;
       const chFrac = Math.min(1, Math.max(0, pos.frac || 0));
@@ -2874,17 +2912,21 @@
       return (v && typeof v === "object") ? v : {};
     }
     function isFavorite(bookId) {
-      const f = favAll()[bookId];
+      const all = favAll();
+      const f = entryForBook(all, getBook(bookId)) || all[bookId];
       return !!(f && f.fav);
     }
     /* wpis ulubionych {ts, fav}: usunięcie to nagrobek fav:false
        z nowym ts, żeby przy scalaniu przez konto wygrywał ze starszym
        dodaniem z innego urządzenia i książka nie wracała do ulubionych */
     function setFavorite(bookId, fav) {
+      const book = getBook(bookId);
+      const key = syncKeyOf(book) || bookId;
       const all = favAll();
-      all[bookId] = { ts: Date.now(), fav: !!fav };
+      all[key] = { ts: Date.now(), fav: !!fav };
+      if (book && key !== book.id) delete all[book.id]; // stary lokalny klucz
       storeSet(LS_FAV, all);
-      if (window.__czytelniaFavSync) window.__czytelniaFavSync.queue(bookId, all[bookId]);
+      if (window.__czytelniaFavSync) window.__czytelniaFavSync.queue(key, all[key]);
     }
     function toggleFavorite(bookId) {
       setFavorite(bookId, !isFavorite(bookId));
@@ -2918,16 +2960,18 @@
       tabFav.setAttribute("aria-selected", libTab === "favorites" ? "true" : "false");
       const posAll = storeGet(LS_POS, {});
       const favs = favAll();
+      const favOf = (book) => entryForBook(favs, book);
+      const posOf = (book) => entryForBook(posAll, book);
       const list = libTab === "favorites"
-        ? books.filter((book) => favs[book.id] && favs[book.id].fav)
-            .sort((a, b) => ((favs[b.id].ts || 0) - (favs[a.id].ts || 0)))
-        : books.filter((book) => posAll[book.id])
-            .sort((a, b) => ((posAll[b.id].ts || 0) - (posAll[a.id].ts || 0)))
+        ? books.filter((book) => favOf(book) && favOf(book).fav)
+            .sort((a, b) => ((favOf(b).ts || 0) - (favOf(a).ts || 0)))
+        : books.filter((book) => posOf(book))
+            .sort((a, b) => ((posOf(b).ts || 0) - (posOf(a).ts || 0)))
             .slice(0, 10);
       // nie buduj kart od nowa przy każdym renderLibrary (np. wpisywaniu
       // w wyszukiwarce), żeby rząd nie tracił pozycji przesunięcia
       const signature = libTab + "|" + list.map((book) =>
-        book.id + ":" + (((libTab === "favorites" ? favs[book.id] : posAll[book.id]) || {}).ts || 0) +
+        book.id + ":" + (((libTab === "favorites" ? favOf(book) : posOf(book)) || {}).ts || 0) +
         ":" + bookProgress(book)).join("|");
       if (signature === recentSignature) return;
       recentSignature = signature;
@@ -3523,9 +3567,11 @@
     function savePosition() {
       if (!R.book) return;
       const all = storeGet(LS_POS, {});
-      all[R.book.id] = { chapter: R.chapter, frac: currentFrac(), mode: settings.mode, ts: Date.now() };
+      const key = syncKeyOf(R.book);
+      all[key] = { chapter: R.chapter, frac: currentFrac(), mode: settings.mode, ts: Date.now() };
+      if (key !== R.book.id) delete all[R.book.id]; // stary lokalny klucz
       storeSet(LS_POS, all);
-      if (window.__czytelniaPosSync) window.__czytelniaPosSync.queue(R.book.id, all[R.book.id]);
+      if (window.__czytelniaPosSync) window.__czytelniaPosSync.queue(key, all[key]);
       if (window.__czytelniaActivity) window.__czytelniaActivity.progress();
     }
     async function openReader(bookId, chapterIdx, frac) {
@@ -3539,7 +3585,7 @@
       }
       if (!book.chapters.length) { toast(t("Ta książka nie ma rozdziałów.")); return; }
       R.book = book;
-      const saved = storeGet(LS_POS, {})[bookId];
+      const saved = entryForBook(storeGet(LS_POS, {}), book);
       R.chapter = Math.min(chapterIdx != null ? chapterIdx : (saved ? saved.chapter || 0 : 0), book.chapters.length - 1);
       R.frac = frac != null ? frac : (saved ? saved.frac || 0 : 0);
       R.page = 0;
@@ -5788,8 +5834,8 @@
         if (!deleted.includes(book.encId)) deleted.push(book.encId);
         storeSet(LS_REPO, { v: 2, deletedEncIds: deleted });
       }
-      const pos = storeGet(LS_POS, {}); delete pos[book.id]; storeSet(LS_POS, pos);
-      if (window.__czytelniaPosSync) window.__czytelniaPosSync.remove(book.id);
+      const pos = storeGet(LS_POS, {}); delete pos[book.id]; delete pos[syncKeyOf(book)]; storeSet(LS_POS, pos);
+      if (window.__czytelniaPosSync) window.__czytelniaPosSync.remove(syncKeyOf(book));
       removeFavorite(book.id);
       closeEditor(); toast(t("Usunięto książkę."));
     });
@@ -6088,7 +6134,7 @@
           if (entry) {
             const target = books.find((x) => x.encId === entry.id);
             if (target) {
-              if (posAll[b.id] && !posAll[target.id]) { posAll[target.id] = posAll[b.id]; posChanged = true; }
+              if (posAll[b.id] && !entryForBook(posAll, target)) { posAll[syncKeyOf(target)] = posAll[b.id]; posChanged = true; }
               if ((!target.chapters || !target.chapters.length) && b.chapters && b.chapters.length) {
                 target.chapters = b.chapters;
                 target.chapterCount = b.chapters.length;
@@ -6120,6 +6166,9 @@
         repoSyncRunning = false;
         if (statusResult) setSyncStatus(statusResult, true, statusHideMs);
         else setSyncStatus(null);
+        // po synchronizacji biblioteki dociągnij też postęp i ulubione
+        // z konta (książki mogły dopiero teraz pojawić się lokalnie)
+        if (window.__czytelniaAccountSyncRefresh) window.__czytelniaAccountSyncRefresh();
       }
     }
     // automatyczne sprawdzenie repo także przy powrocie do strony z pamięci
@@ -6341,8 +6390,8 @@
       const deleted = (syncState && syncState.v === 2 && Array.isArray(syncState.deletedEncIds)) ? syncState.deletedEncIds : [];
       if (!deleted.includes(book.encId)) deleted.push(book.encId);
       storeSet(LS_REPO, { v: 2, deletedEncIds: deleted });
-      const pos = storeGet(LS_POS, {}); delete pos[book.id]; storeSet(LS_POS, pos);
-      if (window.__czytelniaPosSync) window.__czytelniaPosSync.remove(book.id);
+      const pos = storeGet(LS_POS, {}); delete pos[book.id]; delete pos[syncKeyOf(book)]; storeSet(LS_POS, pos);
+      if (window.__czytelniaPosSync) window.__czytelniaPosSync.remove(syncKeyOf(book));
       removeFavorite(book.id);
       await persistBooks();
       closeEditor(); renderLibrary(); renderAdminList();
@@ -6616,21 +6665,20 @@
     /* ================= synchronizacja postępu przez konto =================
        Postęp czytania (miejsce skończenia i „Ostatnio czytane”) jest
        zapisywany także w dokumencie users/{uid} w polu positions
-       {bookId:{chapter,frac,mode,ts}}, osobno od activity. Dzięki temu
-       po zalogowaniu na to samo konto postęp jest taki sam w
-       przeglądarce, w aplikacji z ekranu głównego i na innym
-       urządzeniu. Każdy czytelnik ma tylko swój postęp (własny
-       dokument, reguły Firestore bez zmian).
-       Scalanie po zalogowaniu i przy każdej zmianie profilu: dla
-       każdej książki wygrywa nowszy ts; lokalne nowsze/brakujące w
-       chmurze są dogrywane do chmury. Zapis podczas czytania idzie
-       z opóźnieniem (debounce), od razu przy zamknięciu czytnika
-       i ukryciu strony. Błędy sieci są ciche — lokalny zapis zostaje,
-       a scalanie przy następnym logowaniu/odświeżeniu wyrówna chmurę.
+       {klucz:{chapter,frac,mode,ts}}, osobno od activity. Kluczem jest
+       stałe encId książki z manifestu (syncKeyOf), nie lokalne book.id
+       losowane osobno na każdym urządzeniu — pod lokalnym id postęp
+       z komputera nie pasował do żadnej książki na telefonie.
+       Scalanie po zalogowaniu, przy każdej zmianie profilu i przy
+       powrocie karty na wierzch (świeży odczyt dokumentu): dla każdej
+       książki wygrywa nowszy ts; lokalne nowsze/brakujące w chmurze są
+       dogrywane do chmury. Zapis przez set z merge (mapa zagnieżdżona,
+       bez ścieżek z kropką), z ponowieniem przy błędzie i spokojnym
+       komunikatem zamiast cichego gubienia zapisu.
        Niezalogowany/pending: żadnego zapisu do chmury. */
     (function initPosSync() {
-      let timer = null;
-      const pending = {}; // bookId -> pozycja albo null (usuń z chmury)
+      let timer = null, retryTimer = null, errorShown = false;
+      const pending = {}; // klucz synchronizacji -> pozycja albo null (usuń z chmury)
       const canSync = () => !!(AuthState.user && AuthState.db &&
         (AuthState.isAdmin || (AuthState.profile && AuthState.profile.status === "approved")));
       const clean = (pos) => {
@@ -6644,67 +6692,82 @@
       function flush() {
         clearTimeout(timer); timer = null;
         const ids = Object.keys(pending);
-        if (!ids.length) return Promise.resolve();
-        if (!canSync()) { ids.forEach((id) => delete pending[id]); return Promise.resolve(); }
-        const upd = {};
+        if (!ids.length) return Promise.resolve(true);
+        if (!canSync()) {
+          // zalogowany, ale profil jeszcze się ładuje: poczekaj na scalenie;
+          // bez konta zapis nie ma dokąd pójść
+          if (!AuthState.user) ids.forEach((id) => delete pending[id]);
+          return Promise.resolve(false);
+        }
+        const data = { positions: {} };
+        const sent = {};
         ids.forEach((id) => {
-          const pos = pending[id]; delete pending[id];
-          upd["positions." + id] = pos === null
-            ? firebase.firestore.FieldValue.delete() : pos;
+          sent[id] = pending[id]; delete pending[id];
+          data.positions[id] = sent[id] === null
+            ? firebase.firestore.FieldValue.delete() : sent[id];
         });
         return AuthState.db.collection("users").doc(AuthState.user.uid)
-          .update(upd).catch(() => {}); // cicho: wyrówna następne scalanie
+          .set(data, { merge: true })
+          .then(() => { errorShown = false; return true; })
+          .catch((e) => {
+            console.error("[Czytelnia] zapis postępu na konto nieudany", e);
+            // nie gub zapisu: wróć do kolejki (chyba że nowszy już czeka)
+            // i ponów przy następnym połączeniu / powrocie karty
+            ids.forEach((id) => { if (!(id in pending)) pending[id] = sent[id]; });
+            if (!errorShown) { errorShown = true; toast(t("Nie udało się teraz zapisać postępu czytania na koncie. Zapisze się przy następnym połączeniu."), 5000); }
+            clearTimeout(retryTimer); retryTimer = setTimeout(flush, 30000);
+            return false;
+          });
       }
       function schedule() { clearTimeout(timer); timer = setTimeout(flush, 4000); }
       function mergeFromProfile() {
         if (!canSync()) return;
         const cloud = (AuthState.profile && AuthState.profile.positions) || {};
-        const local = storeGet(LS_POS, {});
+        const norm = normalizeSyncMap(storeGet(LS_POS, {}));
+        const local = norm.map;
         const merged = {};
-        let localChanged = false;
+        let localChanged = norm.changed;
         const ids = new Set([...Object.keys(local), ...Object.keys(cloud)]);
         ids.forEach((id) => {
           const l = clean(local[id]), c = clean(cloud[id]);
           // książki właśnie otwartej w czytniku nie cofaj do pozycji
           // z innego urządzenia — bieżąca pozycja wygra przy zapisie
-          const reading = l && R.book && R.book.id === id &&
+          const reading = l && R.book && syncKeyOf(R.book) === id &&
             $("#view-reader").classList.contains("active");
           const winner = reading ? l : (l && c ? (l.ts >= c.ts ? l : c) : (l || c));
           if (!winner) return;
           merged[id] = winner;
           if (!l || l.ts !== winner.ts || l.chapter !== winner.chapter || l.frac !== winner.frac)
             localChanged = true;
-          // lokalne nowsze albo brakujące w chmurze dograj do chmury;
-          // książki właśnie czytanej nie nadpisuj lokalnie starszym
-          // zapisem — jej bieżąca pozycja i tak wygra przy zapisie
           if (l && (!c || l.ts > c.ts) && !(id in pending)) pending[id] = l;
         });
         if (localChanged) { storeSet(LS_POS, merged); renderLibrary(); }
         if (Object.keys(pending).length) schedule();
       }
       window.__czytelniaPosSync = {
-        queue(bookId, pos) { if (!canSync()) return; const c = clean(pos); if (c) { pending[bookId] = c; schedule(); } },
-        remove(bookId) { if (!canSync()) return; pending[bookId] = null; flush(); },
+        queue(key, pos) { const c = clean(pos); if (c) { pending[key] = c; if (canSync()) schedule(); } },
+        remove(key) { pending[key] = null; flush(); },
         flush,
         mergeFromProfile,
-        reset() { clearTimeout(timer); timer = null; Object.keys(pending).forEach((id) => delete pending[id]); },
+        reset() { clearTimeout(timer); clearTimeout(retryTimer); timer = null; errorShown = false; Object.keys(pending).forEach((id) => delete pending[id]); },
       };
       document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
     })();
     /* ================= synchronizacja ulubionych przez konto =================
        Ulubione (serduszka) są zapisywane także w dokumencie
-       users/{uid} w polu favorites {bookId:{ts, fav}}, osobno od
-       positions i activity. Usunięcie z ulubionych to nagrobek
+       users/{uid} w polu favorites {klucz:{ts, fav}}, osobno od
+       positions i activity. Kluczem jest stałe encId książki
+       (syncKeyOf), nie lokalne book.id losowane osobno na każdym
+       urządzeniu — to była przyczyna pustych Ulubionych na telefonie
+       przy pełnych na komputerze. Usunięcie z ulubionych to nagrobek
        fav:false z nowym ts — przy scalaniu wygrywa nowszy ts dla
-       każdej książki, więc usunięcie na jednym urządzeniu nie wraca
-       z drugiego. Lokalny zapis (LS_FAV) działa od razu i offline;
-       po zalogowaniu scalanie lokalne+chmura dogrywa lokalne nowsze
-       do chmury. Każdy czytelnik ma tylko swoje ulubione (własny
-       dokument, reguły Firestore bez zmian). Niezalogowany/pending:
-       żadnego zapisu do chmury. Błędy sieci są ciche — lokalny zapis
-       zostaje, a scalanie przy następnym logowaniu wyrówna chmurę. */
+       każdej książki. Lokalny zapis (LS_FAV) działa od razu i offline;
+       zapis do chmury przez set z merge, z ponowieniem przy błędzie
+       i spokojnym komunikatem. Każdy czytelnik ma tylko swoje
+       ulubione. Niezalogowany/pending: żadnego zapisu do chmury. */
     (function initFavSync() {
-      const pending = {}; // bookId -> {ts, fav}
+      let retryTimer = null, errorShown = false;
+      const pending = {}; // klucz synchronizacji -> {ts, fav}
       const canSync = () => !!(AuthState.user && AuthState.db &&
         (AuthState.isAdmin || (AuthState.profile && AuthState.profile.status === "approved")));
       const clean = (f) => {
@@ -6715,19 +6778,32 @@
       };
       function flush() {
         const ids = Object.keys(pending);
-        if (!ids.length) return Promise.resolve();
-        if (!canSync()) { ids.forEach((id) => delete pending[id]); return Promise.resolve(); }
-        const upd = {};
-        ids.forEach((id) => { upd["favorites." + id] = pending[id]; delete pending[id]; });
+        if (!ids.length) return Promise.resolve(true);
+        if (!canSync()) {
+          if (!AuthState.user) ids.forEach((id) => delete pending[id]);
+          return Promise.resolve(false);
+        }
+        const data = { favorites: {} };
+        const sent = {};
+        ids.forEach((id) => { sent[id] = pending[id]; delete pending[id]; data.favorites[id] = sent[id]; });
         return AuthState.db.collection("users").doc(AuthState.user.uid)
-          .update(upd).catch(() => {}); // cicho: wyrówna następne scalanie
+          .set(data, { merge: true })
+          .then(() => { errorShown = false; return true; })
+          .catch((e) => {
+            console.error("[Czytelnia] zapis ulubionych na konto nieudany", e);
+            ids.forEach((id) => { if (!(id in pending)) pending[id] = sent[id]; });
+            if (!errorShown) { errorShown = true; toast(t("Nie udało się teraz zapisać ulubionych na koncie. Zapiszą się przy następnym połączeniu."), 5000); }
+            clearTimeout(retryTimer); retryTimer = setTimeout(flush, 30000);
+            return false;
+          });
       }
       function mergeFromProfile() {
         if (!canSync()) return;
         const cloud = (AuthState.profile && AuthState.profile.favorites) || {};
-        const local = favAll();
+        const norm = normalizeSyncMap(favAll());
+        const local = norm.map;
         const merged = {};
-        let localChanged = false;
+        let localChanged = norm.changed;
         const ids = new Set([...Object.keys(local), ...Object.keys(cloud)]);
         ids.forEach((id) => {
           const l = clean(local[id]), c = clean(cloud[id]);
@@ -6741,11 +6817,49 @@
         if (Object.keys(pending).length) flush();
       }
       window.__czytelniaFavSync = {
-        queue(bookId, f) { if (!canSync()) return; const c = clean(f); if (c) { pending[bookId] = c; flush(); } },
+        queue(key, f) { const c = clean(f); if (c) { pending[key] = c; if (canSync()) flush(); } },
         flush,
         mergeFromProfile,
-        reset() { Object.keys(pending).forEach((id) => delete pending[id]); },
+        reset() { clearTimeout(retryTimer); errorShown = false; Object.keys(pending).forEach((id) => delete pending[id]); },
       };
+    })();
+    /* Świeży odczyt profilu z konta i scalenie postępu+ulubionych:
+       wywoływane przy powrocie karty na wierzch (iOS Safari potrafi
+       uśpić nasłuchiwanie profilu), po odzyskaniu sieci i po
+       synchronizacji biblioteki. Samo scalanie z zapamiętanego
+       profilu nie wystarczy, gdy nasłuchiwanie stało w miejscu. */
+    (function initAccountSyncRefresh() {
+      let lastRun = 0, running = false;
+      window.__czytelniaAccountSyncRefresh = async function (force) {
+        if (!AuthState.user || !AuthState.db) return false;
+        const now = Date.now();
+        if (running || (!force && now - lastRun < 5000)) return false;
+        running = true; lastRun = now;
+        try {
+          const ref = AuthState.db.collection("users").doc(AuthState.user.uid);
+          if (ref && typeof ref.get === "function") {
+            const snap = await ref.get();
+            if (snap && snap.exists) AuthState.profile = snap.data() || {};
+          }
+          if (window.__czytelniaPosSync) window.__czytelniaPosSync.mergeFromProfile();
+          if (window.__czytelniaFavSync) window.__czytelniaFavSync.mergeFromProfile();
+          if (window.__czytelniaPosSync) window.__czytelniaPosSync.flush();
+          if (window.__czytelniaFavSync) window.__czytelniaFavSync.flush();
+          renderLibrary(); refreshReaderFav();
+          return true;
+        } catch (e) {
+          // brak sieci: lokalne dane zostają, następny powrót karty ponowi
+          if (window.__czytelniaPosSync) window.__czytelniaPosSync.mergeFromProfile();
+          if (window.__czytelniaFavSync) window.__czytelniaFavSync.mergeFromProfile();
+          return false;
+        } finally { running = false; }
+      };
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) window.__czytelniaAccountSyncRefresh();
+      });
+      window.addEventListener("focus", () => window.__czytelniaAccountSyncRefresh());
+      window.addEventListener("pageshow", () => window.__czytelniaAccountSyncRefresh());
+      window.addEventListener("online", () => window.__czytelniaAccountSyncRefresh(true));
     })();
     /* Hak do testów lokalnych (bez Firebase): działa wyłącznie na
        localhost / pliku lokalnym, na stronie produkcyjnej go nie ma.
@@ -6768,6 +6882,7 @@
           window.__czytelniaFavSync.mergeFromProfile();
         },
         posSyncFlush() { return Promise.all([window.__czytelniaPosSync.flush(), window.__czytelniaFavSync.flush()]); },
+        accountSyncRefresh() { return window.__czytelniaAccountSyncRefresh(true); },
         posSyncReset() { AuthState.user = null; AuthState.profile = null; AuthState.db = null; window.__czytelniaPosSync.reset(); window.__czytelniaFavSync.reset(); }
       };
     }
