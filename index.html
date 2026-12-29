@@ -2364,6 +2364,27 @@
     function normMatchText(s) {
       return normLooseText(s).replace(/[^\p{L}\p{N}]/gu, "");
     }
+    /* Tekst elementu ze spacjami na granicach, które w HTML są
+       złamaniem wiersza albo blokiem: samo textContent łączy słowa
+       wokół <br> („dzwonek<br/>w” -> „dzwonekw”, tak pokazał się
+       tytuł rozdziału Edmunda) i między blokami/komórkami tabeli.
+       Elementy liniowe (span, b, i) spacji nie dostają, więc słowo
+       pogrubione w środku („nie<b>zwykły</b>”) zostaje jednym słowem. */
+    const SPACED_BLOCK_TAGS = { P: 1, DIV: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1,
+      LI: 1, UL: 1, OL: 1, DL: 1, DT: 1, DD: 1, TABLE: 1, TR: 1, TD: 1, TH: 1,
+      BLOCKQUOTE: 1, FIGURE: 1, FIGCAPTION: 1, SECTION: 1, ARTICLE: 1, ASIDE: 1,
+      HEADER: 1, FOOTER: 1, NAV: 1, MAIN: 1, ADDRESS: 1, PRE: 1, HR: 1, FIELDSET: 1, FORM: 1 };
+    function spacedText(node) {
+      if (!node) return "";
+      if (node.nodeType === 3) return node.textContent;
+      if (node.nodeType !== 1) return "";
+      const tag = node.tagName;
+      if (tag === "BR") return " ";
+      if (tag === "SCRIPT" || tag === "STYLE") return "";
+      let out = "";
+      node.childNodes.forEach((c) => { out += spacedText(c); });
+      return SPACED_BLOCK_TAGS[tag] ? " " + out + " " : out;
+    }
     /* Treść rozdziału czasem zaczyna się tym samym tytułem, który czytnik
        i eksporty dopisują od siebie — wtedy tytuł widać dwa razy. Tytuł na
        początku treści nie musi być nagłówkiem: bywa zwykłym akapitem,
@@ -2386,13 +2407,13 @@
         if (!node || node.nodeType !== 1) break;
         if (!/^(H[1-6]|P|DIV|BLOCKQUOTE|LI)$/.test(node.tagName)) break;
         // cały pierwszy blok to sam tytuł — usuń go (i ewentualne powtórzenie)
-        if (normLooseText(node.textContent) === t) { node.remove(); continue; }
+        if (normLooseText(spacedText(node)) === t) { node.remove(); continue; }
         // tytuł jako osobny wyróżniony fragment na początku dłuższego akapitu
         let c = node.firstChild;
         while (c && c.nodeType === 3 && !c.textContent.trim()) c = c.nextSibling;
         let stripped = false;
-        if (c && c.nodeType === 1 && normLooseText(c.textContent) === t) {
-          const rest = Array.from(node.childNodes).filter((n) => n !== c).map((n) => n.textContent).join("");
+        if (c && c.nodeType === 1 && normLooseText(spacedText(c)) === t) {
+          const rest = Array.from(node.childNodes).filter((n) => n !== c).map((n) => spacedText(n)).join("");
           if (normLooseText(rest)) {
             c.remove();
             let nx = node.firstChild;
@@ -2414,7 +2435,7 @@
          tylko przejęty styl nagłówka. Prawdziwe nagłówki (bez zapisu
          zwykłej grubości tekstu) zostają nietknięte. */
       const lead = firstMeaningful();
-      if (lead && lead.nodeType === 1 && /^H[1-6]$/.test(lead.tagName) && normLooseText(lead.textContent) !== t) {
+      if (lead && lead.nodeType === 1 && /^H[1-6]$/.test(lead.tagName) && normLooseText(spacedText(lead)) !== t) {
         const styled = [lead].concat(Array.from(lead.querySelectorAll("[style]")));
         const plainText = styled.some((el) => /font-weight\s*:\s*(normal|400)([\s;]|$)/i.test(el.getAttribute("style") || ""));
         if (plainText) {
@@ -3243,8 +3264,11 @@
        czytania), zamiast zostawiać wadliwy import z poprzedniej wersji.
        Wersja 2 (2026-12-28): strona okładki Calibre z obrazem w SVG
        (<svg><image xlink:href="cover.jpeg"/></svg>) nie jest już
-       rozdziałem „Rozdział 1” z niebieskim znakiem zapytania. */
-    const EPUB_IMPORT_VERSION = 2;
+       rozdziałem „Rozdział 1” z niebieskim znakiem zapytania.
+       Wersja 3 (2026-12-30): <br> w treści dostaje spację, a tytuł
+       rozdziału jest czytany ze spacjami na granicach bloków — słowa
+       wokół złamania wiersza nie łączą się już w jedno („dzwonekw”). */
+    const EPUB_IMPORT_VERSION = 3;
     async function importEpub(file) {
       const zip = await JSZip.loadAsync(file);
       const containerFile = zip.file("META-INF/container.xml");
@@ -3334,6 +3358,14 @@
           }
         });
         $$("script, style, link", body).forEach((n) => n.remove());
+        /* Złamanie wiersza <br> między słowami: w zapisanym HTML-u
+           dokładamy przed nim spację, żeby żaden późniejszy odczyt
+           tekstu (tytuł rozdziału, edytor, eksport) nie połączył
+           słów wokół niego w jedno. Wygląd bez zmian: spacja na
+           końcu wiersza jest niewidoczna, <br> nadal łamie wiersz. */
+        $$("br", body).forEach((br) => {
+          if (br.parentNode) br.parentNode.insertBefore(doc.createTextNode(" "), br);
+        });
         const html = body.innerHTML.trim();
         if (!html) continue;
         // strona okładki / tytułowa z samym obrazkiem (bez tekstu) to nie
@@ -3356,7 +3388,7 @@
           continue;
         }
         const h = body.querySelector("h1, h2");
-        const fullTitle = h ? h.textContent.trim() : "";
+        const fullTitle = h ? spacedText(h).replace(/\s+/g, " ").trim() : "";
         const chTitle = fullTitle ? fullTitle.slice(0, 80) : tf("Rozdział {n}", { n: chapters.length + 1 });
         // nagłówek z tytułem rozdziału na początku treści jest usuwany —
         // tytuł pokazuje sam czytnik, więc w treści występowałby drugi raz
@@ -6102,7 +6134,7 @@
           book.encId = entry.id;
           book.encFile = entry.file;
           book.encSha256 = entry.sha256 || "";
-          book.chapterCount = book.chapters.length || entry.chapterCount || 0;
+          book.chapterCount = entry.chapterCount || book.chapters.length || 0;
           delete book.repoPath; delete book.repoSha;
         }
         // Książki z repo, których nie ma już w manifeście, znikają
@@ -6137,7 +6169,8 @@
               if (posAll[b.id] && !entryForBook(posAll, target)) { posAll[syncKeyOf(target)] = posAll[b.id]; posChanged = true; }
               if ((!target.chapters || !target.chapters.length) && b.chapters && b.chapters.length) {
                 target.chapters = b.chapters;
-                target.chapterCount = b.chapters.length;
+                target.importVersion = b.importVersion || 0;
+                target.chapterCount = target.chapterCount || b.chapters.length;
                 if (!target.cover && b.cover) target.cover = b.cover;
               }
             }
@@ -6147,6 +6180,23 @@
         });
         if (posChanged) storeSet(LS_POS, posAll);
         const removed = before - books.length;
+        /* Treść sparsowana starszą wersją importera (np. bez spacji
+           wokół <br>) kasujemy z urządzenia — pobierze się i sparsuje
+           od nowa przy następnym otwarciu książki, tak jak po zmianie
+           pliku w repo. Dotyczy tylko książek z manifestu, które mają
+           treść na urządzeniu; postęp, ulubione i ostatnio czytane
+           (osobne zapisy) zostają bez zmian, a importy ręczne nie są
+           ruszane. */
+        let reparsed = 0;
+        books.forEach((b) => {
+          if (b.encId && b.chapters && b.chapters.length &&
+              (b.importVersion || 0) < EPUB_IMPORT_VERSION) {
+            b.chapterCount = b.chapterCount || b.chapters.length;
+            b.chapters = [];
+            reparsed++;
+          }
+        });
+        if (reparsed) updated += reparsed;
         if (added || updated || removed) {
           await persistBooks();
           renderLibrary();
@@ -6873,6 +6923,8 @@
         setAccess() { libraryAccessGranted = true; renderLibrary(); },
         reader() { AuthState.isAdmin = false; $("#btnSignOut").classList.remove("hidden"); refreshAdminButtons(); $("#githubTokenCard").classList.add("hidden"); renderLibrary(); },
         openReader(id) { return openReader(id); },
+        importEpub(data) { return importEpub(data); },
+        ensureContent(book) { return ensureBookContent(book); },
         /* mock konta do testów synchronizacji postępu */
         posSyncMock(db, uid, profile) {
           AuthState.db = db; AuthState.user = { uid, email: "test@example.com" };
