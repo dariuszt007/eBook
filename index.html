@@ -142,9 +142,13 @@
          absolute i bez tła z data URL): na iPadzie iOS 15 absolutny
          obrazek w kontenerze flex ściskał się do paska, a tło z data
          URL w atrybucie style w ogóle się nie pokazywało */
-      .cover.has-cover{ padding:0; display:block; background:#141c3a; }
+      .cover.has-cover{
+        padding:0; display:block; background:#141c3a;
+        width:100%; box-sizing:border-box; align-self:stretch;
+      }
       .cover.has-cover img{
-        display:block; width:100%; height:100%; object-fit:cover;
+        display:block; width:100% !important; min-width:100%;
+        max-width:none; height:100% !important; object-fit:cover;
       }
       .cover .cov-title{ position:relative; font-family:Georgia,"Times New Roman",serif; font-size:16px; font-weight:700; line-height:1.25; }
       .cover .cov-author{ position:relative; font-size:11.5px; color:#c6cdf0; margin-top:4px; letter-spacing:.04em; }
@@ -2374,7 +2378,7 @@
     };
     const coverDivHtml = (book) => {
       const src = book.cover ? coverSrc(book.cover) : null;
-      if (src) return '<div class="cover has-cover"><img alt="" src="' + esc(src) + '" /></div>';
+      if (src) return '<div class="cover has-cover"><img alt="" style="display:block;width:100%;min-width:100%;max-width:none;height:100%;object-fit:cover" src="' + esc(src) + '" /></div>';
       return '<div class="cover"><span class="cov-band"></span><span class="cov-title">' + esc(book.title) +
         '</span><span class="cov-author">' + esc(book.author || "") + "</span></div>";
     };
