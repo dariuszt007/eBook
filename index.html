@@ -138,11 +138,13 @@
         display:flex; flex-direction:column; justify-content:flex-end; padding:12px;
         background:linear-gradient(150deg,#2b3a6e,#141c3a 70%); border:1px solid var(--border-soft);
       }
-      /* okładka jako tło elementu (nie <img>): działa też w bardzo
-         starym Safari, gdzie obrazek na karcie ściskał się do paska */
-      .cover.has-cover{
-        padding:0; background-color:#141c3a;
-        background-size:cover; background-position:center; background-repeat:no-repeat;
+      /* okładka jako zwykły <img> w przepływie karty (bez position:
+         absolute i bez tła z data URL): na iPadzie iOS 15 absolutny
+         obrazek w kontenerze flex ściskał się do paska, a tło z data
+         URL w atrybucie style w ogóle się nie pokazywało */
+      .cover.has-cover{ padding:0; display:block; background:#141c3a; }
+      .cover.has-cover img{
+        display:block; width:100%; height:100%; object-fit:cover;
       }
       .cover .cov-title{ position:relative; font-family:Georgia,"Times New Roman",serif; font-size:16px; font-weight:700; line-height:1.25; }
       .cover .cov-author{ position:relative; font-size:11.5px; color:#c6cdf0; margin-top:4px; letter-spacing:.04em; }
@@ -393,8 +395,7 @@
       .stat-line b{ color:var(--text); }
       .cover-thumb{
         width:56px; height:76px; object-fit:cover; border-radius:8px; flex:none;
-        border:1px solid var(--border); background:var(--bg2);
-        display:block; background-size:cover; background-position:center; background-repeat:no-repeat;
+        border:1px solid var(--border); background:var(--bg2); display:block;
       }
       /* prostokąt zastępczy, gdy książka nie ma okładki (te same wymiary
          co miniaturka okładki na liście w panelu administratora) */
@@ -2363,25 +2364,23 @@
     }
     applyI18n();
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    /* Okładka na karcie jako tło elementu (background-image), nie <img>:
-       w bardzo starym Safari (iPad) obrazek okładki ściskał się do
-       wąskiego paska. Data URL wstawiamy do url('...') po zakodowaniu
-       znaków, które mogłyby przerwać zapis CSS/atrybutu; typowe okładki
-       (data:image/...;base64,...) przechodzą bez zmian. */
-    const coverCssUrl = (cover) => {
+    /* Okładka na karcie jako zwykły <img> w przepływie (iPad iOS 15:
+       absolutny obrazek w flexie = wąski pasek, tło z data URL =
+       pusta karta). Src dopuszczamy tylko jako data:image, blob
+       albo http(s); reszta pokazuje placeholder. */
+    const coverSrc = (cover) => {
       const v = String(cover || "");
-      if (!/^(data:image\/|blob:|https?:\/\/)/i.test(v)) return null;
-      return "url('" + v.replace(/["'()\\\s<>#]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")) + "')";
+      return /^(data:image\/|blob:|https?:\/\/)/i.test(v) ? v : null;
     };
     const coverDivHtml = (book) => {
-      const bg = book.cover ? coverCssUrl(book.cover) : null;
-      if (bg) return '<div class="cover has-cover" style="background-image:' + bg + '"></div>';
+      const src = book.cover ? coverSrc(book.cover) : null;
+      if (src) return '<div class="cover has-cover"><img alt="" src="' + esc(src) + '" /></div>';
       return '<div class="cover"><span class="cov-band"></span><span class="cov-title">' + esc(book.title) +
         '</span><span class="cov-author">' + esc(book.author || "") + "</span></div>";
     };
     const coverThumbHtml = (book) => {
-      const bg = book.cover ? coverCssUrl(book.cover) : null;
-      if (bg) return '<span class="cover-thumb" aria-hidden="true" style="background-image:' + bg + '"></span>';
+      const src = book.cover ? coverSrc(book.cover) : null;
+      if (src) return '<img class="cover-thumb" alt="" src="' + esc(src) + '" />';
       return '<span class="cover-ph" aria-hidden="true">' + esc(((book.title || "?").trim().charAt(0) || "?").toUpperCase()) + "</span>";
     };
     const uid = () => "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
