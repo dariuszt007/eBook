@@ -34,7 +34,7 @@
       :focus-visible{ outline:2px solid var(--accent2); outline-offset:2px; }
 
       /* ---------- generic ---------- */
-      .view{ display:none; min-height:100dvh; }
+      .view{ display:none; min-height:100vh; min-height:100dvh; }
       .view.active{ display:block; }
       .btn{
         display:inline-flex; align-items:center; justify-content:center; gap:8px;
@@ -72,11 +72,11 @@
       /* logo Czytelni (otwarta świecąca książka, ta sama grafika co
          ikonka na ekranie głównym) po lewej stronie napisu Czytelnia,
          w tej samej linii — nie zajmuje dodatkowego miejsca w pionie */
-      .brand-home{ display:flex; align-items:center; gap:12px; min-height:48px;
+      .brand-home{ display:flex; align-items:center; min-height:48px;
         background:none; border:none; padding:0; margin:0; color:inherit;
         text-align:left; font:inherit; }
       button.brand-home{ cursor:pointer; }
-      .brand-logo{ width:46px; height:46px; border-radius:11px; flex:none; display:block; }
+      .brand-logo{ width:46px; height:46px; border-radius:11px; flex:none; display:block; margin-right:12px; }
       .brand-text{ min-width:0; }
       .auth-card .brand-home{ justify-content:center; text-align:left; margin:0 auto; }
       .auth-card .brand-kicker{ margin-bottom:2px; }
@@ -128,16 +128,17 @@
       .book-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:16px; margin-top:16px; }
       .book-card{
         background:var(--bg2); border:1px solid var(--border-soft); border-radius:14px;
-        padding:12px; text-align:left; color:var(--text); display:flex; flex-direction:column; gap:12px;
+        padding:12px; text-align:left; color:var(--text); display:flex; flex-direction:column;
         transition:border-color .15s, transform .15s; width:100%;
       }
+      .book-card > *:not(:last-child){ margin-bottom:12px; }
       .book-card:hover{ border-color:var(--accent); transform:translateY(-1px); }
       .cover{
         height:300px; border-radius:10px; overflow:hidden; position:relative;
         display:flex; flex-direction:column; justify-content:flex-end; padding:12px;
         background:linear-gradient(150deg,#2b3a6e,#141c3a 70%); border:1px solid var(--border-soft);
       }
-      .cover img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+      .cover img{ position:absolute; top:0; right:0; bottom:0; left:0; width:100%; height:100%; object-fit:cover; }
       .cover .cov-title{ position:relative; font-family:Georgia,"Times New Roman",serif; font-size:16px; font-weight:700; line-height:1.25; }
       .cover .cov-author{ position:relative; font-size:11.5px; color:#c6cdf0; margin-top:4px; letter-spacing:.04em; }
       .cover .cov-band{ position:absolute; top:0; left:0; right:0; height:7px; background:var(--accent); }
@@ -153,16 +154,18 @@
       .recent-panel{ padding-bottom:12px; }
       .recent-panel .lib-section-head{ margin-bottom:10px; }
       .recent-row{
-        display:flex; gap:12px; overflow-x:auto; padding:2px 2px 8px;
+        display:flex; overflow-x:auto; padding:2px 2px 8px;
         scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch;
       }
+      .recent-row > *:not(:last-child){ margin-right:12px; }
       .recent-card{
         flex:0 0 132px; scroll-snap-align:start; min-height:44px;
         background:var(--bg2); border:1px solid var(--border-soft); border-radius:14px;
         padding:10px; text-align:left; color:var(--text);
-        display:flex; flex-direction:column; gap:8px;
+        display:flex; flex-direction:column;
         transition:border-color .15s, transform .15s;
       }
+      .recent-card > *:not(:last-child){ margin-bottom:8px; }
       .recent-card:hover{ border-color:var(--accent); transform:translateY(-1px); }
       .recent-card .cover{ height:152px; padding:9px; }
       .recent-card .cover .cov-title{ font-size:13px; }
@@ -172,7 +175,8 @@
       }
       .recent-card .book-prog{ margin-top:auto; }
       /* zakładki panelu nad Biblioteką: Ostatnio czytane / Ulubione */
-      .lib-tabs{ display:flex; gap:10px; margin-bottom:12px; }
+      .lib-tabs{ display:flex; margin-bottom:12px; }
+      .lib-tabs > *:not(:last-child){ margin-right:10px; }
       .lib-tab{
         flex:1 1 0; min-height:48px; padding:10px 14px; border-radius:12px;
         border:1px solid var(--border); background:var(--panel2); color:var(--dim);
@@ -224,7 +228,7 @@
       @keyframes sync-spin{ to{ transform:rotate(360deg); } }
 
       /* ---------- reader ---------- */
-      #view-reader{ height:100dvh; display:none; position:relative; background:#05070f; }
+      #view-reader{ height:100vh; height:100dvh; display:none; position:relative; background:#05070f; }
       #view-reader.active{ display:block; }
       .reader-bar{
         position:absolute; left:0; right:0; display:flex; align-items:center; gap:8px; padding:8px 10px;
@@ -239,9 +243,9 @@
       .reader-bar .r-title{ flex:1; min-width:0; text-align:center; }
       .reader-bar .r-title .bt{ font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .reader-bar .r-title .bc{ font-size:11.5px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .reader-stage{ position:absolute; inset:0; overflow:hidden; }
+      .reader-stage{ position:absolute; top:0; right:0; bottom:0; left:0; overflow:hidden; }
       .reader-page{
-        position:absolute; inset:0;
+        position:absolute; top:0; right:0; bottom:0; left:0;
       }
       /* themes */
       .theme-paper{ --page-bg:#f8f3e6; --page-text:#2a251c; --page-dim:#8a7d63; }
@@ -282,35 +286,35 @@
       .chapter-head .ch-num{ font-family:var(--ui-font); font-size:.68em; font-weight:800; letter-spacing:.22em; text-transform:uppercase; color:var(--accent2); }
       .chapter-head h1{ font-size:1.6em; margin:.25em 0 0; }
       /* paged mode */
-      #pagedViewport{ position:absolute; inset:0; overflow:hidden; }
+      #pagedViewport{ position:absolute; top:0; right:0; bottom:0; left:0; overflow:hidden; }
       #pageFlow{ height:100%; will-change:transform; }
       /* scroll mode */
-      #scrollViewport{ position:absolute; inset:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+      #scrollViewport{ position:absolute; top:0; right:0; bottom:0; left:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
       #scrollInner{ max-width:none; margin:0; padding:84px 22px 110px; }
       .scroll-chapter + .scroll-chapter{ margin-top:2.4em; }
       /* flip mode */
-      #flipStage{ position:absolute; inset:0; perspective:2200px; overflow:hidden; touch-action:none; cursor:grab; }
-      .flip-layer{ position:absolute; inset:0; overflow:hidden; background:var(--page-bg); }
+      #flipStage{ position:absolute; top:0; right:0; bottom:0; left:0; perspective:2200px; overflow:hidden; touch-action:none; cursor:grab; }
+      .flip-layer{ position:absolute; top:0; right:0; bottom:0; left:0; overflow:hidden; background:var(--page-bg); }
       .flip-layer .layer-inner{ height:100%; }
       .flip-leaf{
         position:absolute; top:0; bottom:0; width:100%; z-index:5;
         transform-style:preserve-3d; will-change:transform;
       }
       .flip-face{
-        position:absolute; inset:0; overflow:hidden; background:var(--page-bg);
+        position:absolute; top:0; right:0; bottom:0; left:0; overflow:hidden; background:var(--page-bg);
         backface-visibility:hidden; -webkit-backface-visibility:hidden;
       }
       .flip-face.back{ transform:rotateY(180deg); }
       .flip-face .layer-inner{ height:100%; }
       .flip-face.front::after,.flip-face.back::after{
-        content:""; position:absolute; inset:0; pointer-events:none;
+        content:""; position:absolute; top:0; right:0; bottom:0; left:0; pointer-events:none;
       }
       .flip-leaf.next .flip-face.front::after{ background:linear-gradient(to left, rgba(0,0,0,.20), rgba(0,0,0,0) 14%); }
       .flip-leaf.next .flip-face.back::after{ background:linear-gradient(to right, rgba(0,0,0,.20), rgba(0,0,0,0) 14%); }
       .flip-leaf.prev .flip-face.front::after{ background:linear-gradient(to right, rgba(0,0,0,.20), rgba(0,0,0,0) 14%); }
       .flip-leaf.prev .flip-face.back::after{ background:linear-gradient(to left, rgba(0,0,0,.20), rgba(0,0,0,0) 14%); }
-      .flip-shadow{ position:absolute; inset:0; background:rgba(0,0,0,.28); opacity:0; pointer-events:none; z-index:4; }
-      .flip-shade{ position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; }
+      .flip-shadow{ position:absolute; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,.28); opacity:0; pointer-events:none; z-index:4; }
+      .flip-shade{ position:absolute; top:0; right:0; bottom:0; left:0; background:#000; opacity:0; pointer-events:none; }
       /* tap zones */
       .tap-zone{ position:absolute; top:0; bottom:0; z-index:20; background:transparent; border:none; padding:0; -webkit-tap-highlight-color:transparent; }
       .tap-zone.left{ left:0; width:26%; } .tap-zone.center{ left:26%; width:48%; } .tap-zone.right{ right:0; width:26%; }
@@ -321,12 +325,12 @@
       .progress-track i{ display:block; height:100%; background:var(--accent2); width:0%; transition:width .25s; }
       /* drawers / sheets */
       .sheet-backdrop{
-        position:fixed; inset:0; background:rgba(3,5,12,.66); z-index:140;
+        position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(3,5,12,.66); z-index:140;
         opacity:0; pointer-events:none; transition:opacity .2s;
       }
       .sheet-backdrop.open{ opacity:1; pointer-events:auto; }
       .sheet{
-        position:fixed; left:0; right:0; bottom:0; z-index:150; max-height:86dvh; overflow-y:auto;
+        position:fixed; left:0; right:0; bottom:0; z-index:150; max-height:86vh; max-height:86dvh; overflow-y:auto;
         background:var(--panel); border-top:1px solid var(--border); border-radius:20px 20px 0 0;
         padding:18px 18px calc(20px + env(safe-area-inset-bottom));
         transform:translateY(calc(100% + 40px)); pointer-events:none;
@@ -440,7 +444,7 @@
       .color-btn .color-letter{ font-size:15px; font-weight:800; }
       .color-btn .color-bar{ display:block; width:18px; height:4px; border-radius:2px; background:#c00000; }
       .color-btn input[type="color"]{
-        position:absolute; inset:0; width:100%; height:100%; opacity:0;
+        position:absolute; top:0; right:0; bottom:0; left:0; width:100%; height:100%; opacity:0;
         border:none; padding:0; cursor:pointer;
       }
       .style-btn{
@@ -462,7 +466,7 @@
          .book-content — różnice wielkości liter w treści widać w edytorze
          dokładnie tak, jak będą widoczne w czytniku. */
       .editor-area{
-        background:#fff; color:#191a20; min-height:52dvh; padding:26px 24px 60px;
+        background:#fff; color:#191a20; min-height:52vh; min-height:52dvh; padding:26px 24px 60px;
         font-family:Georgia,"Times New Roman",serif; font-size:19px; line-height:1.6;
         text-align:justify; hyphens:auto; -webkit-hyphens:auto; overflow-wrap:break-word;
         outline:none; border-radius:0 0 var(--radius) var(--radius);
@@ -542,7 +546,7 @@
       /* ---------- pisanie na całym ekranie ---------- */
       #adminEditor .editor-shell{ display:none; }
       #adminEditor.writing .editor-shell{
-        display:flex; flex-direction:column; position:fixed; inset:0; z-index:120;
+        display:flex; flex-direction:column; position:fixed; top:0; right:0; bottom:0; left:0; z-index:120;
         background:var(--panel); border:none; border-radius:0;
       }
       #adminEditor.writing .editor-top{ flex:none; }
@@ -551,7 +555,7 @@
       #adminEditor.writing .editor-area{ flex:1; min-height:0; overflow-y:auto; border-radius:0; }
 
       /* ---------- logowanie Google / użytkownicy ---------- */
-      #authGate{ position:fixed; inset:0; z-index:300; background:var(--bg,#0b1026); display:flex; align-items:center; justify-content:center; padding:20px; }
+      #authGate{ position:fixed; top:0; right:0; bottom:0; left:0; z-index:300; background:var(--bg,#0b1026); display:flex; align-items:center; justify-content:center; padding:20px; }
       #authGate.hidden{ display:none; }
       .auth-card{ max-width:420px; width:100%; text-align:center; background:var(--panel); border:1px solid var(--border-soft); border-radius:18px; padding:32px 24px; }
       .auth-card h1{ margin:6px 0 10px; }
@@ -559,7 +563,7 @@
       #btnGoogleLogin{ margin-top:16px; width:100%; justify-content:center; }
       .bell-wrap{ position:relative; }
       .bell-badge{ position:absolute; top:-6px; right:-6px; background:#e03131; color:#fff; border-radius:999px; min-width:20px; height:20px; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 5px; }
-      #usersWindow{ position:fixed; inset:0; z-index:290; background:var(--bg,#0b1026); overflow-y:auto; padding:18px; }
+      #usersWindow{ position:fixed; top:0; right:0; bottom:0; left:0; z-index:290; background:var(--bg,#0b1026); overflow-y:auto; padding:18px; }
       #usersWindow.hidden{ display:none; }
       .users-inner{ max-width:760px; margin:0 auto; }
       .users-tabs{ display:flex; gap:8px; margin:14px 0; flex-wrap:wrap; }
