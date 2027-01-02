@@ -138,7 +138,12 @@
         display:flex; flex-direction:column; justify-content:flex-end; padding:12px;
         background:linear-gradient(150deg,#2b3a6e,#141c3a 70%); border:1px solid var(--border-soft);
       }
-      .cover img{ position:absolute; top:0; right:0; bottom:0; left:0; width:100%; height:100%; object-fit:cover; }
+      /* okładka jako tło elementu (nie <img>): działa też w bardzo
+         starym Safari, gdzie obrazek na karcie ściskał się do paska */
+      .cover.has-cover{
+        padding:0; background-color:#141c3a;
+        background-size:cover; background-position:center; background-repeat:no-repeat;
+      }
       .cover .cov-title{ position:relative; font-family:Georgia,"Times New Roman",serif; font-size:16px; font-weight:700; line-height:1.25; }
       .cover .cov-author{ position:relative; font-size:11.5px; color:#c6cdf0; margin-top:4px; letter-spacing:.04em; }
       .cover .cov-band{ position:absolute; top:0; left:0; right:0; height:7px; background:var(--accent); }
@@ -168,6 +173,7 @@
       .recent-card > *:not(:last-child){ margin-bottom:8px; }
       .recent-card:hover{ border-color:var(--accent); transform:translateY(-1px); }
       .recent-card .cover{ height:152px; padding:9px; }
+      .recent-card .cover.has-cover{ padding:0; }
       .recent-card .cover .cov-title{ font-size:13px; }
       .recent-title{
         font-weight:700; font-size:14px; line-height:1.3; min-height:2.6em;
@@ -388,6 +394,7 @@
       .cover-thumb{
         width:56px; height:76px; object-fit:cover; border-radius:8px; flex:none;
         border:1px solid var(--border); background:var(--bg2);
+        display:block; background-size:cover; background-position:center; background-repeat:no-repeat;
       }
       /* prostokąt zastępczy, gdy książka nie ma okładki (te same wymiary
          co miniaturka okładki na liście w panelu administratora) */
@@ -2356,6 +2363,27 @@
     }
     applyI18n();
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    /* Okładka na karcie jako tło elementu (background-image), nie <img>:
+       w bardzo starym Safari (iPad) obrazek okładki ściskał się do
+       wąskiego paska. Data URL wstawiamy do url('...') po zakodowaniu
+       znaków, które mogłyby przerwać zapis CSS/atrybutu; typowe okładki
+       (data:image/...;base64,...) przechodzą bez zmian. */
+    const coverCssUrl = (cover) => {
+      const v = String(cover || "");
+      if (!/^(data:image\/|blob:|https?:\/\/)/i.test(v)) return null;
+      return "url('" + v.replace(/["'()\\\s<>#]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")) + "')";
+    };
+    const coverDivHtml = (book) => {
+      const bg = book.cover ? coverCssUrl(book.cover) : null;
+      if (bg) return '<div class="cover has-cover" style="background-image:' + bg + '"></div>';
+      return '<div class="cover"><span class="cov-band"></span><span class="cov-title">' + esc(book.title) +
+        '</span><span class="cov-author">' + esc(book.author || "") + "</span></div>";
+    };
+    const coverThumbHtml = (book) => {
+      const bg = book.cover ? coverCssUrl(book.cover) : null;
+      if (bg) return '<span class="cover-thumb" aria-hidden="true" style="background-image:' + bg + '"></span>';
+      return '<span class="cover-ph" aria-hidden="true">' + esc(((book.title || "?").trim().charAt(0) || "?").toUpperCase()) + "</span>";
+    };
     const uid = () => "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     /* porównania tekstów odporne na wielkość liter, wielokrotne spacje
        i polskie znaki diakrytyczne */
@@ -3010,7 +3038,7 @@
         const card = document.createElement("button");
         card.type = "button"; card.className = "recent-card";
         card.innerHTML =
-          '<div class="cover">' + (book.cover ? '<img alt="" src="' + book.cover + '\" />' : '<span class="cov-band"></span><span class="cov-title">' + esc(book.title) + '</span><span class="cov-author">' + esc(book.author || "") + "</span>") + "</div>" +
+          coverDivHtml(book) +
           '<div class="recent-title">' + esc(book.title) + "</div>" +
           '<div class="book-prog"><i style="width:' + pct + '%"></i></div>' +
           '<div class="book-prog-label">' + (pct > 0 ? tf("Przeczytano {n}%", { n: pct }) : t("Jeszcze nieczytana")) + "</div>";
@@ -3143,7 +3171,7 @@
         const card = document.createElement("button");
         card.type = "button"; card.className = "book-card";
         card.innerHTML =
-          '<div class="cover">' + (book.cover ? '<img alt="" src="' + book.cover + '" />' : '<span class="cov-band"></span><span class="cov-title">' + esc(book.title) + '</span><span class="cov-author">' + esc(book.author || "") + "</span>") + "</div>" +
+          coverDivHtml(book) +
           '<div class="book-meta"><div class="t">' + esc(book.title) + '</div><div class="a">' + esc(book.author || t("Nieznany autor")) + "</div>" +
           ((cat || book.lang) ? '<div class="c">' + esc([cat, langName(book.lang)].filter(Boolean).join(" · ")) + "</div>" : "") + "</div>" +
           '<div class="book-prog"><i style="width:' + pct + '%"></i></div>' +
@@ -4033,9 +4061,7 @@
         row.type = "button"; row.className = "adm-book-row";
         // miniaturka okładki jak w edytorze danych książki; bez okładki —
         // prostokąt zastępczy z pierwszą literą tytułu
-        const thumb = book.cover
-          ? '<img class="cover-thumb" alt="" src="' + book.cover + '" />'
-          : '<span class="cover-ph" aria-hidden="true">' + esc(((book.title || "?").trim().charAt(0) || "?").toUpperCase()) + "</span>";
+        const thumb = coverThumbHtml(book);
         row.innerHTML = thumb + '<span class="grow"><span class="t">' + esc(book.title) + '</span><br /><span class="a">' + esc(book.author || t("Nieznany autor")) + " · " + esc(tf("{n} rozdziałów", { n: book.chapters.length || book.chapterCount || 0 })) + "</span></span><span aria-hidden=\"true\">›</span>";
         row.addEventListener("click", () => openEditor(book.id));
         list.appendChild(row);
